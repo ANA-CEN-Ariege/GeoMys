@@ -26,11 +26,14 @@ import fr.ariegenature.geomys.ServicesGeoNature
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Ce qui reste à envoyer, pour les pastilles de l'accueil. */
+/** Ce qui reste à envoyer : les pastilles de l'accueil, et ce qu'un changement de serveur ou de
+ *  compte doit régler d'abord, en l'envoyant ou en le supprimant (envoi/ToutCeQuiAttend.kt). Les
+ *  trois comptes portent exactement sur ce que « Supprimer » efface. */
 data class EnvoisEnAttente(
     /** Saisies OccTax (sorties) non encore envoyées — hors sorties importées. */
     val saisies: Int,
-    /** Saisies des Suivis (visites et observations) en attente ou en erreur. */
+    /** Saisies des Suivis (visites et observations) pas encore envoyées : en attente, en erreur, ou
+     *  restées en cours d'envoi après un envoi interrompu. */
     val visites: Int,
     /** SAISIES OccHab non encore envoyées (« Mes stations », onglet À envoyer). */
     val stations: Int,
@@ -43,8 +46,8 @@ data class EnvoisEnAttente(
  *  première lecture d'un store décode tout son fichier). */
 suspend fun ServicesGeoNature.envoisEnAttente(): EnvoisEnAttente = withContext(Dispatchers.Default) {
     EnvoisEnAttente(
-        saisies = sortieStore.charger().count { !it.envoyeGeoNature && !it.estImportee },
+        saisies = sortieStore.enAttente().size,
         visites = outbox.countEnAttente(),
-        stations = occHabStore.charger().count { !it.envoyeGeoNature },
+        stations = occHabStore.enAttente().size,
     )
 }

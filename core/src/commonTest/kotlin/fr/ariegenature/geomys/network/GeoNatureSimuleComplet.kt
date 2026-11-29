@@ -23,11 +23,13 @@ import fr.ariegenature.geomys.network.ServeurSimule.Companion.json
 /** Un GeoNature minimal mais complet : tous les appels de la synchro globale (SyncRunner) y
  *  trouvent une réponse valide — un jeu de données, une liste de taxons d'un taxon, un
  *  observateur, une nomenclature, un habitat HABREF, le module OccHab sans station, un protocole
- *  de suivi à un site. Le reste (pictogrammes…) répond 404. */
+ *  de suivi à un site. Le reste (pictogrammes…) répond 404. [utilisateur] : l'objet `user` que
+ *  rend le login. */
 internal fun ServeurSimule.routerGeoNatureComplet(
     habitats: String = """[{"cd_hab":1,"search_name":"G1.6 - Hêtraies","lb_code":"G1.6"}]""",
+    utilisateur: String = """{"id_role":1}""",
 ) = router(
-    "/api/auth/login" to { json("""{"access_token":"t","user":{"id_role":1}}""") },
+    "/api/auth/login" to { json("""{"access_token":"t","user":$utilisateur}""") },
     // Suivis.
     "/api/monitorings/modules" to {
         json("""[{"id_module":1,"module_code":"STOM","module_label":"STOM","cruved":{"R":1}}]""")

@@ -67,4 +67,15 @@ class EnvoisEnAttenteTest {
         assertEquals(EnvoisEnAttente(saisies = 1, visites = 2, stations = 1), enAttente)
         assertTrue(enAttente.auMoinsUn)
     }
+
+    /** Écart voulu avec GeoMys-Android (audit du 29 novembre 2026) : une saisie des Suivis restée
+     *  « en cours d'envoi » après un envoi interrompu attend toujours. Elle compte sur l'accueil et
+     *  avant un changement de serveur ou de compte, comme tout ce que « Supprimer » efface. */
+    @Test
+    fun une_saisie_des_suivis_restee_en_cours_d_envoi_compte() = runTest {
+        t.services.outbox.ajouter(
+            SaisieEnAttente(uuid = "s", moduleCode = "M", objectType = "visit", valeursJson = "{}", etat = SaisieEnAttente.Etat.SENDING),
+        )
+        assertEquals(EnvoisEnAttente(saisies = 0, visites = 1, stations = 0), t.services.envoisEnAttente())
+    }
 }

@@ -22,7 +22,9 @@ import fr.ariegenature.geomys.ServicesDeTest
 import fr.ariegenature.geomys.model.GeoNatureDataset
 import fr.ariegenature.geomys.network.ServeurSimule.Companion.panne
 import fr.ariegenature.geomys.network.ServeurSimule.Companion.statut
+import fr.ariegenature.geomys.store.ChangementConnexion
 import fr.ariegenature.geomys.store.GeoNatureConfig
+import fr.ariegenature.geomys.store.enregistrerConnexion
 import fr.ariegenature.geomys.store.io.listeDepuisJson
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -77,6 +79,28 @@ class SyncRunnerTest {
         assertEquals(1, s.monitoringModules.countModulesEnCache())
         assertEquals("Forêt de Foix", s.monitoringObjets.labelObjetEnCache("STOM", "site", 5))
         assertEquals(GeoNatureConfig.VERSION_DONNEES_REQUISE, s.config.versionDonneesChargees)
+        assertEquals(1, s.config.idRoleUtilisateur, "l'utilisateur de la connexion, repris par la synchro")
+    }
+
+    /** Audit du 29 novembre 2026, C9 : un autre compte enregistré sans test de connexion réussi (un
+     *  redémarrage après un test raté), puis rechargé. La synchro reprend l'utilisateur de sa propre
+     *  connexion, en saisie simplifiée aussi ; celui du compte précédent ne survit plus. */
+    @Test
+    fun un_rechargement_sans_test_reprend_l_utilisateur_du_nouveau_compte_en_saisie_simplifiee() = runTest {
+        configurer()
+        s.config.idRoleUtilisateur = 8
+        s.config.nomUtilisateur = "MARTIN Paul"
+        s.config.idOrganisme = 3
+        assertEquals(ChangementConnexion.IDENTITE, s.enregistrerConnexion(t.serveur.base, "bob", "pwd"))
+        t.serveur.routerGeoNatureComplet(utilisateur = """{"id_role":21,"id_organisme":4,"nom_complet":"LEROY Bob"}""")
+        s.synchro.executer(occtaxSeul = true)
+
+        val fin = s.synchro.etat.value
+        assertTrue(fin.succes, fin.resume)
+        assertEquals(21, s.config.idRoleUtilisateur)
+        assertEquals("LEROY Bob", s.config.nomUtilisateur)
+        assertEquals(4, s.config.idOrganisme)
+        assertTrue("/api/occtax/defaultNomenclatures?organism=4" in t.serveur.chemins, "les défauts de son organisme : ${t.serveur.chemins}")
     }
 
     /** 14 novembre 2026 : en saisie simplifiée, le chargement ne prend que les données de la saisie

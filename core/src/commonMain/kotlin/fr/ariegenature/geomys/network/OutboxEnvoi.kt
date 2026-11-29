@@ -72,6 +72,10 @@ class OutboxEnvoi(
      *  (transition PENDING→SENDING non atomique) et créer des doublons côté serveur. */
     private val mutexEnvoi = Mutex()
 
+    /** Un envoi des Suivis est en cours (tout, ou un groupe), quel que soit l'écran qui l'a lancé :
+     *  les Paramètres n'envoient ni ne suppriment alors tout ce qui attend. */
+    val envoiEnCours: Boolean get() = mutexEnvoi.isLocked
+
     /** Envoie un sous-ensemble de la file : la saisie [uuidRacine] + tous ses descendants locaux.
      *  Délègue à [envoyerSelection]. Utilisé par le bouton « Envoyer ce groupe » d'une visite locale
      *  (= envoie la visite + ses obs sans toucher au reste de la file). */

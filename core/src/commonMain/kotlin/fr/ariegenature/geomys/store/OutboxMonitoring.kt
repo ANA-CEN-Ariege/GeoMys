@@ -91,13 +91,39 @@ class OutboxMonitoring(fichier: FichierAtomique) :
 
     suspend fun tout(): List<SaisieEnAttente> = charger()
 
-    /** Saisies qui restent à envoyer (PENDING et ERROR). Les SENT restent dans la liste (onglet
-     *  « Envoyées ») mais ne comptent pas comme « en attente ». */
+    /** Saisies que l'envoi reprend (PENDING et ERROR), une fois requalifiées celles qu'un envoi
+     *  interrompu a laissées SENDING (OutboxEnvoi le fait sous son verrou). Les SENT restent dans la
+     *  liste (onglet « Envoyées ») mais ne comptent pas comme « en attente ». Pour compter ce qui
+     *  attend : [nonEnvoyees]. */
     suspend fun enAttente(): List<SaisieEnAttente> =
         charger().filter { it.etat == SaisieEnAttente.Etat.PENDING || it.etat == SaisieEnAttente.Etat.ERROR }
 
-    /** Compteur affiché sur l'accueil et dans le menu. */
-    suspend fun countEnAttente(): Int = enAttente().size
+    /** Tout ce qui n'est pas encore envoyé : en attente, en erreur, et une saisie restée SENDING
+     *  après un envoi interrompu (appli arrêtée en plein envoi), que le prochain envoi reprend.
+     *  C'est ce que comptent les pastilles et la question posée à un changement de serveur ou de
+     *  compte, et ce qu'efface [supprimerEnAttente]. */
+    suspend fun nonEnvoyees(): List<SaisieEnAttente> = charger().filter { it.etat != SaisieEnAttente.Etat.SENT }
+
+    /** Compteur affiché sur l'accueil et dans le menu : les saisies [nonEnvoyees]. Une saisie restée
+     *  SENDING y compte depuis le 29 novembre 2026 : elle attend toujours, et rien ne la signalait
+     *  avant un changement de compte. */
+    suspend fun countEnAttente(): Int = nonEnvoyees().size
+
+    /** « Supprimer » ce qui attend, avant un changement de serveur ou de compte : retire EN UNE
+     *  ÉCRITURE toutes les saisies [nonEnvoyees]. Leurs descendants locaux encore à envoyer partent
+     *  avec elles, puisqu'ils ne sont pas envoyés non plus. Les SENT restent, pour l'onglet
+     *  « Envoyées », y compris l'observation envoyée d'une visite retirée (déjà créée sur le
+     *  serveur, mais ses médias en échec ou une modification à transmettre) : elle devient la racine
+     *  de son groupe. Pas [vider], qui emporterait aussi les envoyées. Rend les saisies retirées, ou
+     *  null si l'écriture a échoué : rien n'est alors retiré. */
+    suspend fun supprimerEnAttente(): List<SaisieEnAttente>? {
+        var retirees: List<SaisieEnAttente> = emptyList()
+        val ok = muter { liste ->
+            retirees = liste.filter { it.etat != SaisieEnAttente.Etat.SENT }
+            liste.removeAll { it.etat != SaisieEnAttente.Etat.SENT }
+        }
+        return if (ok) retirees else null
+    }
 
     /** « Retirer de la liste » : la saisie envoyée [uuid] et ses descendants, s'ils sont TOUS
      *  envoyés — un enfant encore à envoyer a besoin de son parent local, qui porte sa clé et son

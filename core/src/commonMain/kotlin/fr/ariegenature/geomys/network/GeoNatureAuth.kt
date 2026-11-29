@@ -50,22 +50,63 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 
+/** Résultat d'un essai de connexion ; rien n'est écrit dans la configuration. */
+data class EssaiConnexion(
+    val succes: Boolean,
+    val message: String,
+    /** L'id_role de l'utilisateur : présent dès qu'un jeton est reçu, s'il figure dans la réponse. */
+    val idRole: Int? = null,
+    /** Son nom complet (« NOM Prénom », le `nom_complet` du web) : présent dès qu'un jeton est reçu,
+     *  s'il figure dans la réponse. */
+    val nomComplet: String? = null,
+    /** Son organisme (`id_organisme`), seulement s'il est > 0. */
+    val idOrganisme: Int? = null,
+    /** La version de GeoNature lue ; null si elle ne s'est pas lue. */
+    val version: String? = null,
+    /** La version lue est-elle supportée ? Null : version non lue, la compatibilité enregistrée ne
+     *  change pas. */
+    val compatible: Boolean? = null,
+)
+
 class GeoNatureAuth(
     private val clients: ClientsGeoNature,
     private val horloge: () -> Long = ::maintenantMillis,
 ) {
 
+    /** Teste la connexion ENREGISTRÉE dans [config] et y garde ce qu'en dit le serveur : l'essai
+     *  ([essayerConnexion]), puis son enregistrement ([enregistrerEssai]). Comme avant le
+     *  29 novembre 2026, l'identité reçue avec le jeton est gardée même quand le contrôle de version
+     *  échoue ensuite, et une version qui ne se lit pas laisse le verdict enregistré
+     *  ([GeoNatureConfig.serveurCompatible]) décider. */
     suspend fun testerConnexion(config: GeoNatureConfig): Pair<Boolean, String> =
         withContext(Dispatchers.IO) {
+            val essai = essayerConnexion(config.urlServeur, config.login, config.motDePasse, config.serveurCompatible)
+            enregistrerEssai(config, essai)
+            Pair(essai.succes, essai.message)
+        }
+
+    /** Essaie la connexion à [url] avec [login] et [motDePasse] sans RIEN écrire : ni la
+     *  configuration, ni la session en cache (un refus en 401 la vide seulement, comme tout 401).
+     *  Paramètres teste ainsi une nouvelle connexion avant de l'enregistrer : un échec (pas de
+     *  réseau, identifiant mal tapé) ne purge plus rien, et l'identité du compte essayé ne rejoint
+     *  pas la connexion encore enregistrée, celle qui envoie ce qui attend (audit du 29 novembre 2026,
+     *  C1). Mêmes requêtes et mêmes messages que [testerConnexion] ; garder le résultat, c'est
+     *  [enregistrerEssai].
+     *
+     *  [url] : l'adresse telle qu'elle serait enregistrée (normalisée). [compatibleSiVersionNonLue] :
+     *  le verdict quand la version ne se lit pas ; pour la connexion enregistrée, celui de la
+     *  configuration. */
+    suspend fun essayerConnexion(url: String, login: String, motDePasse: String, compatibleSiVersionNonLue: Boolean): EssaiConnexion =
+        withContext(Dispatchers.IO) {
             try {
-                val base = config.urlServeur.trim().trimEnd('/')
-                val url = urlAbsolue("$base/api/auth/login")
+                val base = url.trim().trimEnd('/')
+                val urlLogin = urlAbsolue("$base/api/auth/login")
                 // GeoNature renvoie un 302 vers `/#/login` (la SPA HTML) quand les identifiants
                 // sont invalides au lieu d'un 401 propre. Si on laissait le client suivre
                 // automatiquement, on tomberait sur la SPA et on diagnostiquerait à tort une
                 // mauvaise URL. Parité gn_mobile_monitoring (login_api_impl.dart).
-                val body = JSONObject().put("login", config.login).put("password", config.motDePasse).toString()
-                val reponse = clients.sansRedirection.post(url) {
+                val body = JSONObject().put("login", login).put("password", motDePasse).toString()
+                val reponse = clients.sansRedirection.post(urlLogin) {
                     contentType(ContentType.Application.Json)
                     setBody(body)
                     timeout {
@@ -85,7 +126,7 @@ class GeoNatureAuth(
                 //   - HTTP 401/403 → identifiants invalides (cas propre),
                 //   - HTTP 404 → URL serveur introuvable.
                 when (code) {
-                    in 300..399 -> diagnostiquerRedirect(reponse, url)
+                    in 300..399 -> diagnostiquerRedirect(reponse, urlLogin).let { (ok, message) -> EssaiConnexion(ok, message) }
                     200 -> {
                         val bodyText = try {
                             reponse.bodyAsText()
@@ -99,7 +140,7 @@ class GeoNatureAuth(
                             // Pas du JSON parsable → typiquement la SPA HTML servie quand l'URL
                             // ne pointe pas vers l'API (cas le plus fréquent ici : racine du
                             // site GeoNature au lieu de l'URL d'instance).
-                            return@withContext Pair(
+                            return@withContext EssaiConnexion(
                                 false,
                                 "L'URL saisie ne pointe pas vers une API GeoNature : réponse HTML reçue. Vérifiez l'URL du serveur.",
                             )
@@ -118,19 +159,22 @@ class GeoNatureAuth(
                                 || msgErreur.contains("auth", ignoreCase = true)
                                 || msgErreur.contains("invalid", ignoreCase = true)
                                 || msgErreur.contains("incorrect", ignoreCase = true)
-                            return@withContext Pair(
+                            return@withContext EssaiConnexion(
                                 false,
                                 if (ressembleAuth || msgErreur.isEmpty())
                                     "Identifiant ou mot de passe incorrect"
                                 else msgErreur,
                             )
                         }
-                        // Sauvegarde du nom complet de l'utilisateur (utilisé comme déterminateur
-                        // par défaut dans la saisie multi-taxons) et de son id_role (pour la
-                        // pré-sélection dans les champs observers de saisie monitoring). Best-effort.
-                        extraireNomComplet(json)?.let { config.nomUtilisateur = it }
-                        extraireIdRole(json)?.let { config.idRoleUtilisateur = it }
-                        json.optJSONObject("user")?.optInt("id_organisme", -1)?.takeIf { it > 0 }?.let { config.idOrganisme = it }
+                        // L'utilisateur, rendu dès que le jeton est reçu, même si le contrôle de
+                        // version échoue ensuite : son nom complet (le déterminateur par défaut dans
+                        // la saisie multi-taxons), son id_role (la pré-sélection dans les champs
+                        // observers de saisie monitoring) et son organisme. Best-effort.
+                        val idRole = extraireIdRole(json)
+                        val nomComplet = extraireNomComplet(json)
+                        val idOrganisme = json.optJSONObject("user")?.optInt("id_organisme", -1)?.takeIf { it > 0 }
+                        fun essai(succes: Boolean, message: String, version: String? = null, compatible: Boolean? = null) =
+                            EssaiConnexion(succes, message, idRole, nomComplet, idOrganisme, version, compatible)
                         // Version de l'instance GeoNature — best-effort (l'endpoint
                         // /api/gn_commons/config n'existe pas sur les vieux serveurs). Affichée
                         // dans le résultat du test et mémorisée pour l'écran Paramètres : l'API
@@ -145,40 +189,54 @@ class GeoNatureAuth(
                         // l'audit) : une version non lue — délai, 5xx, page HTML, serveur d'avant la
                         // 2.12 — laisse l'état et la version d'avant, sans geler l'appli.
                         if (version == null) {
-                            return@withContext if (config.serveurCompatible) Pair(true, CONNEXION_SANS_VERSION)
-                            else Pair(false, VERSION_NON_LUE_REFUS_MAINTENU)
+                            return@withContext if (compatibleSiVersionNonLue) essai(true, CONNEXION_SANS_VERSION)
+                            else essai(false, VERSION_NON_LUE_REFUS_MAINTENU)
                         }
-                        config.versionGeoNatureServeur = version
                         if (!versionGeoNatureSupportee(version)) {
-                            config.serveurCompatible = false
-                            return@withContext Pair(
+                            return@withContext essai(
                                 false,
                                 "GeoNature v$version détecté — version minimale supportée : " +
                                     "v$VERSION_GEONATURE_MINIMALE. Mettez à jour le serveur pour " +
                                     "utiliser l'application.",
+                                version,
+                                compatible = false,
                             )
                         }
-                        config.serveurCompatible = true
                         // Pas de suffixe : la version est affichée sur la ligne « Serveur GeoNature
                         // v… » sous le message.
-                        Pair(true, "Connexion réussie")
+                        essai(true, "Connexion réussie", version, compatible = true)
                     }
-                    401, 403 -> Pair(false, "Identifiant ou mot de passe incorrect")
-                    404 -> Pair(false, "URL serveur introuvable (HTTP 404) — vérifiez l'adresse")
-                    else -> Pair(false, "Erreur serveur HTTP $code")
+                    401, 403 -> EssaiConnexion(false, "Identifiant ou mot de passe incorrect")
+                    404 -> EssaiConnexion(false, "URL serveur introuvable (HTTP 404) — vérifiez l'adresse")
+                    else -> EssaiConnexion(false, "Erreur serveur HTTP $code")
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // Une erreur réseau connue a son message clair ; les autres gardent leur détail,
                 // lisible aussi sous iOS (la description du système, pas le NSError entier).
-                Pair(
+                EssaiConnexion(
                     false,
                     if (classerErreurReseau(e) != null) humaniserErreurReseau(e)
                     else "Impossible de joindre le serveur : ${detailErreurReseau(e) ?: e::class.simpleName}",
                 )
             }
         }
+
+    /** Garde dans [config] ce que [essai] a appris du serveur, comme le faisait le test de connexion :
+     *  le nom, l'id_role et l'organisme de l'utilisateur quand ils sont connus (l'organisme s'il est
+     *  > 0), la version si elle s'est lue, et le verdict de compatibilité s'il a été rendu. Un essai
+     *  sans jeton (identifiants refusés, mauvaise adresse, pas de réseau) n'écrit donc rien ; un essai
+     *  refusé pour sa version garde l'utilisateur reçu. Après un changement de serveur ou de compte, à
+     *  appeler APRÈS [fr.ariegenature.geomys.store.enregistrerConnexion], qui oublie l'utilisateur et
+     *  la version de l'ancienne connexion. */
+    fun enregistrerEssai(config: GeoNatureConfig, essai: EssaiConnexion) {
+        essai.nomComplet?.let { config.nomUtilisateur = it }
+        essai.idRole?.let { config.idRoleUtilisateur = it }
+        essai.idOrganisme?.takeIf { it > 0 }?.let { config.idOrganisme = it }
+        essai.version?.let { config.versionGeoNatureServeur = it }
+        essai.compatible?.let { config.serveurCompatible = it }
+    }
 
     /** Version de l'instance GeoNature via `/api/gn_commons/config` (exposée par les
      *  GeoNature récents ; clé `GEONATURE_VERSION`). Best-effort : null si l'endpoint est
@@ -320,7 +378,7 @@ class GeoNatureAuth(
                     ?: json.optInt("id_role", -1).takeIf { it > 0 }
 
                 // ÉCHEC SOFT Flask-JWT : HTTP 200 avec un body `msg` SANS token ni user (mauvais
-                // identifiants sur certaines instances — le même motif que gère testerConnexion).
+                // identifiants sur certaines instances — le même motif que gère essayerConnexion).
                 // Le traiter en succès mettait en cache 5 min un Triple non authentifié : tous les
                 // appels partaient sans Authorization → 401/403 opaques en aval (audit N3).
                 if (token == null && idRole == null) return@withLock null

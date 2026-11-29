@@ -50,6 +50,9 @@ object EnvoiGroupe {
 
     fun progression(rang: Int, total: Int): String = "Envoi $rang/$total vers GeoNature…"
 
+    /** Ce qu'a donné un envoi en lot : les succès, les échecs et leurs messages, dans l'ordre. */
+    data class Bilan(val succes: Int, val echecs: Int, val messages: List<String>)
+
     /** Envoie [elements] l'un APRÈS l'autre ([envoyerUne] rend le succès et un message humanisé, et
      *  persiste lui-même son résultat), en annonçant chaque pas par [progression] et en appelant
      *  [apresChaque] (rafraîchir la liste) ; rend le récapitulatif. */
@@ -58,7 +61,16 @@ object EnvoiGroupe {
         progression: (String) -> Unit,
         envoyerUne: suspend (T) -> Pair<Boolean, String>,
         apresChaque: () -> Unit,
-    ): RecapEnvoi {
+    ): RecapEnvoi = recapitulatif(envoyerEtCompter(elements, progression, envoyerUne, apresChaque))
+
+    /** [envoyer], qui rend les comptes plutôt que le récapitulatif : pour l'envoi de tout ce qui
+     *  attend, depuis les Paramètres (ToutCeQuiAttend.kt). */
+    suspend fun <T> envoyerEtCompter(
+        elements: List<T>,
+        progression: (String) -> Unit,
+        envoyerUne: suspend (T) -> Pair<Boolean, String>,
+        apresChaque: () -> Unit,
+    ): Bilan {
         var succes = 0
         var echecs = 0
         val messages = mutableListOf<String>()
@@ -68,11 +80,16 @@ object EnvoiGroupe {
             if (ok) succes++ else { echecs++; messages.add(message) }
             apresChaque()
         }
+        return Bilan(succes, echecs, messages)
+    }
+
+    /** Le dialogue de fin d'un envoi en lot. */
+    fun recapitulatif(bilan: Bilan): RecapEnvoi {
         val recap = buildString {
-            append("$succes saisie(s) envoyée(s)")
-            if (echecs > 0) append(", $echecs échec(s)")
-            if (messages.isNotEmpty()) { append("\n\n"); append(messages.joinToString("\n")) }
+            append("${bilan.succes} saisie(s) envoyée(s)")
+            if (bilan.echecs > 0) append(", ${bilan.echecs} échec(s)")
+            if (bilan.messages.isNotEmpty()) { append("\n\n"); append(bilan.messages.joinToString("\n")) }
         }
-        return RecapEnvoi(if (echecs == 0) "Envoi" else "Erreur d'envoi", recap)
+        return RecapEnvoi(if (bilan.echecs == 0) "Envoi" else "Erreur d'envoi", recap)
     }
 }

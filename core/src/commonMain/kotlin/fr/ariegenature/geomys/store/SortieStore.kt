@@ -31,6 +31,8 @@ import fr.ariegenature.geomys.store.io.estNul
 import fr.ariegenature.geomys.store.io.sansElementsNuls
 import fr.ariegenature.geomys.store.io.sansNulExplicite
 import fr.ariegenature.geomys.store.io.transformerTableau
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -64,10 +66,50 @@ class SortieStore(fichier: FichierAtomique) : StoreFichierJson<Sortie>(Sortie.se
                 (d as? JsonObject)?.takeUnless { it["id"] is JsonNull }?.sansElementsNuls("mediaUris")
             }
 
+    /** Les sorties retirées par [supprimerEnAttente] dans ce processus, que [remplacer] ne recrée pas. */
+    private val verrouRetirees = SynchronizedObject()
+    private val retirees = mutableSetOf<String>()
+
+    private fun estRetiree(id: String): Boolean = synchronized(verrouRetirees) { id in retirees }
+
     suspend fun ajouter(sortie: Sortie): Boolean = muter { it.add(0, sortie) }
 
+    /** Les sorties qui attendent d'être envoyées : ni envoyées ni importées (l'onglet « À envoyer »
+     *  de « Mes saisies »). C'est ce que comptent les pastilles de l'accueil et la question posée à un
+     *  changement de serveur ou de compte, et ce qu'efface [supprimerEnAttente]. */
+    suspend fun enAttente(): List<Sortie> = charger().filter { attend(it) }
+
+    /** « Supprimer » ce qui attend, avant un changement de serveur ou de compte : retire EN UNE
+     *  ÉCRITURE toutes les sorties [enAttente], même en partie transmises (seule la copie du
+     *  téléphone disparaît) ; les envoyées et les importées restent. Rend les sorties retirées, ou
+     *  null si l'écriture a échoué : rien n'est alors retiré.
+     *
+     *  Une sortie retirée ne revient plus par [remplacer] dans ce processus. La session de saisie
+     *  OccTax (SessionSaisieOcctax, au-dessus des écrans) garde l'id de sa dernière sortie, et le
+     *  brouillon qu'elle écrit en quittant le flux passe par une file : une écriture encore en
+     *  attente la recréerait. Aucune saisie légitime n'est perdue : Paramètres ne s'ouvre que depuis
+     *  l'accueil, et toute saisie repart d'une session remise à zéro ou reprise d'une sortie existante. */
+    suspend fun supprimerEnAttente(): List<Sortie>? {
+        var retireesIci: List<Sortie> = emptyList()
+        val ok = muter { liste ->
+            retireesIci = liste.filter { attend(it) }
+            liste.removeAll { attend(it) }
+            // Sous le verrou du store, avant l'écriture : aucun remplacer ne passe entre les deux.
+            synchronized(verrouRetirees) { retirees += retireesIci.map { it.id } }
+        }
+        if (!ok) {
+            val ids = retireesIci.map { it.id }.toSet()
+            synchronized(verrouRetirees) { retirees -= ids }
+            return null
+        }
+        return retireesIci
+    }
+
+    private fun attend(sortie: Sortie): Boolean = !sortie.envoyeGeoNature && !sortie.estImportee
+
     /** Remplace une sortie, en PRÉSERVANT les acquis d'envoi observation par observation. Si l'id
-     *  n'existe pas, ajoute en tête (= [ajouter]).
+     *  n'existe pas, ajoute en tête (= [ajouter]), sauf pour une sortie retirée par
+     *  [supprimerEnAttente].
      *
      *  Les écrans d'édition (« Continuer la saisie », fin de trace, saisie rapide) réécrivent la
      *  sortie avec la liste d'observations de leur état d'écran, un instantané pris à la reprise.
@@ -82,7 +124,9 @@ class SortieStore(fichier: FichierAtomique) : StoreFichierJson<Sortie>(Sortie.se
     suspend fun remplacer(id: String, sortieMaj: Sortie): Boolean = muter { liste ->
         val idx = liste.indexOfFirst { it.id == id }
         if (idx < 0) {
-            liste.add(0, sortieMaj)
+            // Retirée par « Supprimer » avant un changement de serveur ou de compte : un brouillon
+            // encore en file ne la fait pas revenir (cf. supprimerEnAttente).
+            if (!estRetiree(id)) liste.add(0, sortieMaj)
             return@muter
         }
         val acquis = liste[idx].observations.associateBy { it.id }

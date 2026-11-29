@@ -97,6 +97,17 @@ class SyncRunner(
         _etat.value = Etat(enCours = true, texte = texte)
     }
 
+    /** Les listes de taxons des Suivis d'après les seuls caches (protocoles et leurs schémas), sans
+     *  réseau : celles d'un chargement qui ne les a pas lues. Vide si rien n'est en cache. */
+    private suspend fun listesDesSuivisEnCache(): Set<Int> = try {
+        val modules = monitoring.chargerModulesDepuisCache().orEmpty()
+        listesDesSuivis(modules.map { it.idListTaxonomy to monitoring.lireSchemaProtocole(it.moduleCode) }).ids
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptySet()
+    }
+
     /** Lance [executer] hors du cycle de vie de l'écran : SyncForegroundService.start sous Android,
      *  désormais [ExecutionLongue] sur les deux plateformes. La notification suit [etat]. */
     fun lancer(forcerTaxRef: Boolean = false, occtaxSeul: Boolean = false) {
@@ -148,9 +159,10 @@ class SyncRunner(
             publier("Jeux de données, listes, observateurs…")
             var protocolListIds: Set<Int> = emptySet()
             var toutesLesListes = false
+            var listesSuivisLues = true
             coroutineScope {
                 val mod = async {
-                    if (occtaxSeul) return@async ListesDesSuivis(emptySet(), false)
+                    if (occtaxSeul) return@async ListesDesSuivis(emptySet(), false, lues = false)
                     try {
                         val modules = monitoring.chargerModules(config)
                         // + les listes propres à un champ espèce (`id_list`, que le `pnx-taxonomy` du web
@@ -166,7 +178,7 @@ class SyncRunner(
                         )
                     }
                     catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { ListesDesSuivis(emptySet(), false) }
+                    catch (_: Exception) { ListesDesSuivis(emptySet(), false, lues = false) }
                 }
                 val ds = async {
                     try {
@@ -310,6 +322,7 @@ class SyncRunner(
                 mod.await().let {
                     protocolListIds = it.ids
                     toutesLesListes = it.champSansListe
+                    listesSuivisLues = it.lues
                 }
                 hab.await() // habitats : best-effort, pas d'ajout aux échecs
                 occhab.await() // détection module OccHab : best-effort
@@ -338,7 +351,11 @@ class SyncRunner(
             coroutineScope {
                 val taxJob = async {
                     try {
-                        geoNatureSync.synchroniserTaxRef(config, protocolListIds, forcerTaxRef, toutesLesListes) { fait, listeIdx, listesTotales ->
+                        // Les listes des Suivis non lues à ce chargement (saisie simplifiée, protocoles
+                        // injoignables) gardent leur verdict « incomplète » : le mode pro en a besoin
+                        // (relecture du 29 novembre 2026).
+                        val listesAGarder = if (listesSuivisLues) emptySet() else listesDesSuivisEnCache()
+                        geoNatureSync.synchroniserTaxRef(config, protocolListIds, forcerTaxRef, toutesLesListes, listesAGarder) { fait, listeIdx, listesTotales ->
                             publier(
                                 if (listesTotales == 0) "Récupération des taxons…"
                                 else "Liste $listeIdx/$listesTotales — $fait taxons cumulés…"
@@ -434,7 +451,12 @@ class SyncRunner(
 }
 
 /** Les listes de taxons des Suivis ([ids]) ; [champSansListe] : un champ espèce n'en a aucune. */
-data class ListesDesSuivis(val ids: Set<Int>, val champSansListe: Boolean)
+data class ListesDesSuivis(
+    val ids: Set<Int>,
+    val champSansListe: Boolean,
+    /** Lues à ce chargement : faux en saisie simplifiée, ou quand les protocoles n'ont pas répondu. */
+    val lues: Boolean = true,
+)
 
 /** Les listes de taxons dont les protocoles ([protocoles] : la liste de chaque protocole, et son
  *  schéma) peuvent avoir besoin : celle du protocole, de chaque type d'objet et de chaque champ

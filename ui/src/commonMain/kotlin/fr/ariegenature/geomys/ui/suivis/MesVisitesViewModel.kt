@@ -201,7 +201,9 @@ class MesVisitesViewModel(private val services: ServicesGeoNature) : ViewModel()
             information = InformationMesVisites(MesVisites.TITRE_CONFIGURATION, MesVisites.MESSAGE_CONFIGURATION)
             return
         }
-        val nb = toutes.count { it.etat == SaisieEnAttente.Etat.PENDING || it.etat == SaisieEnAttente.Etat.ERROR }
+        // Le nombre du bouton : une saisie restée SENDING (envoi interrompu) en est, et « Tout envoyer »
+        // la reprend (relecture du 29 novembre 2026).
+        val nb = MesVisites.nbEnvoyables(toutes) { services.monitoringModules.moduleAutoriseCreation(it) }
         if (nb > 0) confirmationToutEnvoyer = nb
     }
 

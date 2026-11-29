@@ -205,6 +205,10 @@ class GeoNatureSync(
         /** Un protocole a un champ espèce sans aucune liste : le web y propose tout TaxRef ; on charge
          *  alors toutes les listes publiques, comme avant le 21 octobre. */
         toutesLesListes: Boolean = false,
+        /** Listes restées incomplètes dont le verdict reste même quand ce chargement ne les charge pas :
+         *  celles des Suivis quand le chargement ne les a pas lues (saisie simplifiée), dont le mode pro
+         *  a besoin. Les autres verdicts tombent au saut « déjà à jour » (C8). */
+        listesAGarder: Set<Int> = emptySet(),
         progression: (Int, Int, Int) -> Unit
     ): Pair<Int, String> = withContext(Dispatchers.IO) {
         val base = config.urlServeur.trim().trimEnd('/')
@@ -287,11 +291,24 @@ class GeoNatureSync(
         // On évite le (lourd) re-téléchargement de TaxRef si : la version serveur == version locale,
         // le cache n'est pas vide, son format est celui de cette version de l'application, ET toutes
         // les listes à charger sont déjà couvertes par le cache (un nouveau dataset/protocole ajoutant
-        // une liste, ou une liste restée incomplète, force le rechargement). Forçable manuellement.
+        // une liste, ou une liste à charger restée incomplète, force le rechargement). Forçable
+        // manuellement.
         val versionServeur = if (forcerReload) null else verifierVersionTaxRef(config)
+        // Une liste restée incomplète ne bloque que si elle est encore à charger (audit du 29 novembre
+        // 2026, C8). En temps normal, une telle liste n'est pas synchronisée et empêche déjà le saut ;
+        // ce contrôle couvre un état hérité qui la dirait à la fois incomplète et synchronisée.
+        val incompletesACharger = taxRef.listesIncompletes.filter { it in dejaPrevues }
         if (!forcerReload && versionServeur != null && versionServeur == taxRef.versionSauvegardee &&
-            taxRef.count > 0 && taxRef.formatAJour && dejaPrevues.all { it in taxRef.listesSynchronisees.toSet() }
+            taxRef.count > 0 && taxRef.formatAJour && incompletesACharger.isEmpty() &&
+            dejaPrevues.all { it in taxRef.listesSynchronisees.toSet() }
         ) {
+            // Les listes restées incomplètes ne sont plus à charger : celle du jeu de l'ancien compte,
+            // ou une liste choisie puis abandonnée. Leur verdict tombe, sans quoi Paramètres restait
+            // verrouillé et « Charger les données », que prescrit le bandeau, répondait toujours
+            // « déjà à jour ».
+            // Celles des Suivis restent quand ce chargement ne les a pas lues (saisie simplifiée) : le
+            // mode pro en a besoin, et leur verdict le préserve d'une liste tronquée.
+            if (taxRef.listesIncompletes.isNotEmpty()) taxRef.listesIncompletes = taxRef.listesIncompletes.filter { it in listesAGarder }
             progression(taxRef.count, listesAFetcher.size, listesAFetcher.size)
             return@withContext Pair(taxRef.nbTaxonsUniques, "Taxons déjà à jour (v$versionServeur) — non rechargés")
         }
@@ -502,8 +519,15 @@ class GeoNatureSync(
     suspend fun synchroniserNomenclatures(config: GeoNatureConfig): Pair<Int, String> =
         withContext(Dispatchers.IO) {
             val base = config.urlServeur.trim().trimEnd('/')
-            val (token, _, cookies) = auth.loginAvecCookies(base, config.login, config.motDePasse)
+            val login = config.login
+            val (token, idRole, cookies) = auth.loginAvecCookies(base, login, config.motDePasse)
                 ?: return@withContext Pair(0, "Authentification échouée")
+            // L'utilisateur de la connexion enregistrée, repris dès ce login, quoi qu'il arrive ensuite :
+            // un rechargement fait sans test de connexion réussi (après un redémarrage) gardait l'id_role
+            // du compte précédent, et un échec des nomenclatures sautait la reprise du nom et de
+            // l'organisme (audit du 29 novembre 2026, C9). En saisie simplifiée aussi : cette étape y
+            // tourne.
+            reprendreUtilisateur(config, base, login, idRole)
 
             try {
                 // On teste les mêmes endpoints que sur iOS
@@ -588,11 +612,7 @@ class GeoNatureSync(
                 // Un échec (carte vide) garde les défauts déjà en cache : vidés, les listes perdaient
                 // leur valeur de départ.
                 // Les défauts de l'organisme de l'utilisateur, comme le web (`organism`) ; son
-                // identité est reprise de la connexion de la synchro.
-                auth.identiteEnCache(base, config.login)?.let { (organisme, nom) ->
-                    organisme?.let { config.idOrganisme = it }
-                    nom?.let { config.nomUtilisateur = it }
-                }
+                // organisme a été repris de la connexion de la synchro, juste après son login.
                 val defauts = fetchDefaultsNomenclatures(base, token, cookies, "occtax", config.idOrganisme.takeIf { it > 0 })
                 if (defauts.isNotEmpty()) nomenclatures.setDefauts(defauts)
 
@@ -627,6 +647,19 @@ class GeoNatureSync(
                 Pair(0, "Erreur : ${detailErreurReseau(e) ?: e::class.simpleName}")
             }
         }
+
+    /** L'utilisateur de la session ([base], [login]) devient l'utilisateur connecté de [config] : son
+     *  id_role [idRole], rendu par le login, puis son organisme et son nom complet ; une valeur absente
+     *  de la réponse du login ne remplace rien. Rien n'est écrit si la connexion enregistrée a changé
+     *  depuis ce login (Paramètres pendant la synchro) : ce serait l'utilisateur d'un autre compte. */
+    private fun reprendreUtilisateur(config: GeoNatureConfig, base: String, login: String, idRole: Int?) {
+        if (config.urlServeur.trim().trimEnd('/') != base || config.login != login) return
+        idRole?.let { config.idRoleUtilisateur = it }
+        auth.identiteEnCache(base, login)?.let { (organisme, nom) ->
+            organisme?.let { config.idOrganisme = it }
+            nom?.let { config.nomUtilisateur = it }
+        }
+    }
 
     /** Récupère la config de formulaire Occtax (settings.json du serveur) et met en cache l'objet
      *  `nomenclature` (sections information[]/counting[]) dans [GeoNatureConfig.settingsOcctaxJson],

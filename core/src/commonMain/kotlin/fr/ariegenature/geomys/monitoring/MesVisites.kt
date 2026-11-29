@@ -58,8 +58,9 @@ fun resumeOutbox(
     toutes: List<SaisieEnAttente>,
     estNiveauVisite: (String?) -> Boolean,
 ): ResumeOutbox {
-    fun resteAEnvoyer(s: SaisieEnAttente) =
-        s.etat == SaisieEnAttente.Etat.PENDING || s.etat == SaisieEnAttente.Etat.ERROR
+    // Une saisie restée SENDING (envoi interrompu) reste à envoyer, comme sur l'accueil et dans les
+    // Paramètres depuis le 29 novembre 2026 : « Tout envoyer » la reprend.
+    fun resteAEnvoyer(s: SaisieEnAttente) = s.etat != SaisieEnAttente.Etat.SENT
     val visites = toutes.filter { estNiveauVisite(it.parentObjectType) }
     val aEnvoyerTotal = toutes.count { resteAEnvoyer(it) }
     val visitesAEnvoyer = visites.count { resteAEnvoyer(it) }
@@ -181,7 +182,8 @@ object MesVisites {
 
     fun messageSupprimees(n: Int) = "$n donnée(s) supprimée(s)"
 
-    private fun resteAEnvoyer(s: SaisieEnAttente) = s.etat == SaisieEnAttente.Etat.PENDING || s.etat == SaisieEnAttente.Etat.ERROR
+    /** En attente, en échec, ou restée SENDING après un envoi interrompu (« Tout envoyer » la reprend). */
+    private fun resteAEnvoyer(s: SaisieEnAttente) = s.etat != SaisieEnAttente.Etat.SENT
 
     /** Les données que « Tout envoyer » ferait partir : en attente ou en échec, dans un protocole
      *  où l'envoi est permis. */

@@ -227,6 +227,86 @@ class ListeIncompleteTest {
         assertTrue(demandes.value <= 6, "${demandes.value} demandes")
     }
 
+    /** Audit du 29 novembre 2026, C8 : une liste restée incomplète qui n'est plus à charger (celle du
+     *  jeu du compte précédent, une liste choisie puis abandonnée) ne verrouille plus Paramètres. Le
+     *  chargement « déjà à jour » que prescrit le bandeau lève son verdict, sans rien retélécharger. */
+    @Test
+    fun une_liste_incomplete_qui_n_est_plus_a_charger_ne_bloque_plus() = runTest {
+        val cfg = configValide()
+        cfg.urlServeur = t.serveur.base
+        poserDesTaxons()
+        taxRef.versionFormat = TaxRefCache.VERSION_FORMAT
+        // La liste 205 a été coupée ; seule la liste 100, déjà sur le téléphone, est encore à charger.
+        taxRef.listesIncompletes = listOf(205)
+        assertFalse(configurationComplete(cfg, taxRef))
+        t.serveur.router { chemin ->
+            if (chemin.contains("/api/taxhub/api/taxref/version")) json("""{"version":"17"}""") else statut(404)
+        }
+        val (_, msg) = t.services.geoNatureSync.synchroniserTaxRef(cfg) { _, _, _ -> }
+        assertEquals("Taxons déjà à jour (v17) — non rechargés", msg)
+        assertEquals(emptyList<Int>(), taxRef.listesIncompletes)
+        assertTrue(configurationComplete(cfg, taxRef))
+        assertFalse(texteBandeauRechargement(cfg, taxRef).orEmpty().startsWith("Chargement incomplet"))
+        assertTrue(t.serveur.chemins.none { "id_liste=" in it }, "rien n'est retéléchargé : ${t.serveur.chemins}")
+        assertEquals(listOf(100), taxRef.listesSynchronisees)
+    }
+
+    /** Relecture du 29 novembre 2026 : un chargement qui n'a pas lu les listes des Suivis (saisie
+     *  simplifiée) garde le verdict de celles-ci, dont le mode pro a besoin ; celui des autres tombe. */
+    @Test
+    fun le_saut_garde_le_verdict_des_listes_des_suivis_non_lues() = runTest {
+        val cfg = configValide()
+        cfg.urlServeur = t.serveur.base
+        poserDesTaxons()
+        taxRef.versionFormat = TaxRefCache.VERSION_FORMAT
+        // 205 : la liste d'un protocole des Suivis, coupée en mode pro ; 300 : celle d'un ancien jeu.
+        taxRef.listesIncompletes = listOf(205, 300)
+        t.serveur.router { chemin ->
+            if (chemin.contains("/api/taxhub/api/taxref/version")) json("""{"version":"17"}""") else statut(404)
+        }
+        val (_, msg) = t.services.geoNatureSync.synchroniserTaxRef(cfg, listesAGarder = setOf(205)) { _, _, _ -> }
+        assertEquals("Taxons déjà à jour (v17) — non rechargés", msg)
+        assertEquals(listOf(205), taxRef.listesIncompletes)
+        assertTrue(t.serveur.chemins.none { "id_liste=" in it }, "rien n'est retéléchargé : ${t.serveur.chemins}")
+    }
+
+    /** Contre-épreuve : une liste incomplète encore à charger se recharge, même si un état hérité la
+     *  dit aussi synchronisée, et le bandeau la nomme tant qu'elle ne vient pas en entier. */
+    @Test
+    fun une_liste_incomplete_encore_a_charger_se_recharge_et_reste_signalee() = runTest {
+        val cfg = configValide()
+        cfg.urlServeur = t.serveur.base
+        poserDesTaxons()
+        taxRef.versionFormat = TaxRefCache.VERSION_FORMAT
+        taxRef.listesIncompletes = listOf(100)
+        t.services.geoNatureSync.delaisReprisePage = listOf(0L, 0L)
+        val page1 = (1..1000).joinToString(",", """{"items":[""", "]}") {
+            """{"cd_nom":$it,"lb_nom":"Taxon $it","group2_inpn":"Oiseaux","regne":"Animalia"}"""
+        }
+        val page2 = """{"items":[{"cd_nom":2001,"lb_nom":"Taxon 2001","group2_inpn":"Oiseaux","regne":"Animalia"}]}"""
+        var page2Rendue = false
+        t.serveur.router { chemin ->
+            when {
+                chemin.contains("/api/taxhub/api/taxref/version") -> json("""{"version":"17"}""")
+                chemin.contains("/api/taxhub/api/taxref") && chemin.contains("page=1") -> json(page1)
+                chemin.contains("/api/taxhub/api/taxref") -> if (page2Rendue) json(page2) else statut(500)
+                else -> statut(404)
+            }
+        }
+        // Le serveur la coupe encore : retéléchargée, elle reste signalée et bloquante.
+        val (_, msg) = t.services.geoNatureSync.synchroniserTaxRef(cfg) { _, _, _ -> }
+        assertFalse(msg.startsWith("Taxons déjà à jour"), msg)
+        assertTrue(t.serveur.chemins.any { "id_liste=100" in it }, "${t.serveur.chemins}")
+        assertEquals(listOf(100), taxRef.listesIncompletes)
+        assertTrue(texteBandeauRechargement(cfg, taxRef).orEmpty().startsWith("Chargement incomplet : la liste de taxons 100"))
+        assertFalse(configurationComplete(cfg, taxRef))
+        // Il la rend en entier : le blocage tombe.
+        page2Rendue = true
+        t.services.geoNatureSync.synchroniserTaxRef(cfg) { _, _, _ -> }
+        assertEquals(emptyList<Int>(), taxRef.listesIncompletes)
+        assertTrue(configurationComplete(cfg, taxRef))
+    }
+
     // Garde non portée : parametres_n_ouvre_aucune_porte_derobee_vers_les_saisies lisait l'écran
     // Paramètres et son layout ; elle reviendra en test de comportement avec l'écran (lot 5).
 }

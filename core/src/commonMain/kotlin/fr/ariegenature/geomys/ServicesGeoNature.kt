@@ -20,6 +20,7 @@ package fr.ariegenature.geomys
 
 import fr.ariegenature.geomys.carte.CartesMbtiles
 import fr.ariegenature.geomys.carte.LecteurMbtilesSqlite
+import fr.ariegenature.geomys.envoi.VerrouToutCeQuiAttend
 import fr.ariegenature.geomys.location.LocationTracker
 import fr.ariegenature.geomys.network.AdditionalFieldsApi
 import fr.ariegenature.geomys.network.ApiProfilsGeoNature
@@ -226,6 +227,9 @@ class ServicesGeoNature(val socle: Socle) {
     val outboxEnvoi = OutboxEnvoi(outbox, monitoringEnvoi, upload, monitoringObjets, socle.executionLongue)
     val occHabUpload = OccHabUpload(auth, clients)
     val envoiOccHab = EnvoiOccHab(occHabUpload, occHabStore, stationsServeur, socle.executionLongue) { station -> altitudesMnt(station) }
+
+    /** L'envoi ou la suppression de tout ce qui attend, depuis les Paramètres : un seul à la fois. */
+    internal val verrouToutCeQuiAttend = VerrouToutCeQuiAttend()
 
     // Purges et synchro globale (« Recharger les données »).
     val cachesSynchronises = CachesSynchronises(

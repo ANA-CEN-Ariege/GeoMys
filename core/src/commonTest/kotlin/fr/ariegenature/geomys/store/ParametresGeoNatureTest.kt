@@ -19,7 +19,11 @@
 package fr.ariegenature.geomys.store
 
 import fr.ariegenature.geomys.ServicesDeTest
+import fr.ariegenature.geomys.model.GeoNatureDataset
 import fr.ariegenature.geomys.model.OccHabStation
+import fr.ariegenature.geomys.occhab.OccHabDetailsSession
+import fr.ariegenature.geomys.occhab.detailsSessionParDefaut
+import fr.ariegenature.geomys.store.io.listeVersJson
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -151,6 +155,74 @@ class ParametresGeoNatureTest {
             config.observateursCacheJson, config.additionalFieldsOcctaxJson,
         )) assertEquals("", valeur)
         assertEquals("", config.versionGeoNatureServeur)
+    }
+
+    /** L'utilisateur connecté (l'id_role 8) et la dernière station OccHab qu'il a commencée : son
+     *  jeu, lui-même comme observateur, un type de sol ; le serveur en propose un autre par défaut. */
+    private fun utilisateurEtStationPrecedente() = config.apply {
+        idRoleUtilisateur = 8
+        nomUtilisateur = "MARTIN Paul"
+        idOrganisme = 3
+        datasetsOcchabCacheJson = listeVersJson(GeoNatureDataset.serializer(), listOf(GeoNatureDataset(1, "JDD", moduleCodes = listOf("OCCHAB"))))
+        datasetsCreablesOcchab = setOf(1)
+        occhabDefautsNomencJson = """{"TYPE_SOL":41}"""
+        occhabDetailsPrecedentsJson = OccHabDetailsSession(
+            idDataset = 1, nomDataset = "JDD", observateursIds = listOf(8), observateursNoms = listOf("MARTIN Paul"), idNomTypeSol = 40,
+        ).versJson()
+    }
+
+    /** Audit du 29 novembre 2026, C3 et C7 : rien de l'ancien compte ne passe au suivant. */
+    @Test
+    fun changer_de_compte_oublie_l_utilisateur_et_la_station_occhab_precedente() {
+        connexionEtSelections()
+        utilisateurEtStationPrecedente()
+        assertEquals(ChangementConnexion.IDENTITE, services.enregistrerConnexion("https://exemple.test", "v", "p"))
+        verifierUtilisateurOublie()
+        // Le relevé suivant n'est plus au nom de l'ancien compte : à l'identifiant, en attendant mieux.
+        assertNull(config.idObservateurParDefaut)
+        assertEquals("v", config.nomObservateurParDefaut)
+        assertEquals(41, detailsSessionParDefaut(config).idNomTypeSol, "le défaut du serveur")
+    }
+
+    @Test
+    fun changer_de_serveur_oublie_l_utilisateur_et_la_station_occhab_precedente() {
+        connexionEtSelections()
+        utilisateurEtStationPrecedente()
+        assertEquals(ChangementConnexion.IDENTITE, services.enregistrerConnexion("https://autre.test", "u", "p"))
+        verifierUtilisateurOublie()
+    }
+
+    /** M29 : un nouveau mot de passe ne change pas de compte, pas plus que « Vider le cache ». */
+    @Test
+    fun un_nouveau_mot_de_passe_ou_vider_le_cache_garde_l_utilisateur_et_la_station_occhab_precedente() {
+        connexionEtSelections()
+        utilisateurEtStationPrecedente()
+        val precedente = config.occhabDetailsPrecedentsJson
+        assertEquals(ChangementConnexion.AUCUN, services.enregistrerConnexion("https://exemple.test", "u", "p"))
+        assertEquals(ChangementConnexion.MOT_DE_PASSE, services.enregistrerConnexion("https://exemple.test", "u", "p2"))
+        config.reinitialiserSelectionsOcctax()
+        assertEquals(8, config.idRoleUtilisateur)
+        assertEquals("MARTIN Paul", config.nomUtilisateur)
+        assertEquals(3, config.idOrganisme)
+        assertEquals(precedente, config.occhabDetailsPrecedentsJson)
+        val suivante = detailsSessionParDefaut(config)
+        assertEquals(listOf(8), suivante.observateursIds)
+        assertEquals(1, suivante.idDataset)
+        assertEquals(40, suivante.idNomTypeSol)
+    }
+
+    private fun verifierUtilisateurOublie() {
+        assertEquals(-1, config.idRoleUtilisateur)
+        assertEquals("", config.nomUtilisateur)
+        assertEquals(-1, config.idOrganisme)
+        assertEquals("", config.occhabDetailsPrecedentsJson)
+        // La station suivante repart des défauts : ni l'observateur ni le jeu de l'ancien compte, ni
+        // sa nomenclature.
+        val suivante = detailsSessionParDefaut(config)
+        assertEquals(emptyList(), suivante.observateursIds)
+        assertEquals(emptyList(), suivante.observateursNoms)
+        assertNull(suivante.idDataset)
+        assertEquals(config.occhabDefautNomenclature("TYPE_SOL"), suivante.idNomTypeSol)
     }
 
     @Test

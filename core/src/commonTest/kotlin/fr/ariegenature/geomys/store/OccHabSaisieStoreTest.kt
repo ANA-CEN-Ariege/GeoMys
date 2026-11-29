@@ -25,6 +25,7 @@ package fr.ariegenature.geomys.store
 import fr.ariegenature.geomys.ServicesDeTest
 import fr.ariegenature.geomys.model.OccHabHabitat
 import fr.ariegenature.geomys.model.OccHabStation
+import fr.ariegenature.geomys.occhab.versOrigineJson
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -259,5 +260,57 @@ class OccHabSaisieStoreTest {
         assertEquals(1, relu.charger().size)
         assertTrue(relu.charger().single().envoyeGeoNature)
         assertEquals("A", relu.stationsDeSaisie("sa").single().id)
+    }
+
+    /** « Supprimer » avant un changement de serveur ou de compte : seules les stations pas encore
+     *  envoyées partent ; une saisie mixte passe sous « Envoyées », une saisie vidée disparaît. */
+    @Test
+    fun supprimer_en_attente_ne_garde_que_les_stations_envoyees() = runTest {
+        store.upsertStation("envoyee", station("A"))
+        store.marquerStationEnvoyee("envoyee", "A", 100)
+        store.upsertStation("mixte", station("B"))
+        store.marquerStationEnvoyee("mixte", "B", 101)
+        store.upsertStation("mixte", station("C"))
+        // Copie locale d'une station importée du serveur, modifiée : elle part, celle du serveur reste.
+        store.upsertStation("import", station("D").copy(idStationServeur = 500, stationName = "modifiée"))
+
+        assertEquals(setOf("mixte", "import"), store.enAttente().map { it.id }.toSet())
+        assertEquals(2, store.supprimerEnAttente())
+
+        assertEquals(setOf("envoyee", "mixte"), store.charger().map { it.id }.toSet())
+        assertEquals(listOf("B"), store.stationsDeSaisie("mixte").map { it.id })
+        assertTrue(store.charger().all { it.envoyeGeoNature && it.derniereErreurEnvoi == null })
+        assertTrue(store.enAttente().isEmpty())
+        assertNull(store.copieLocaleNonEnvoyee(500), "la carte remontre la station du serveur")
+    }
+
+    /** Une station envoyée remise en édition reprend la version envoyée, comme quand son contenu
+     *  revient à l'identique ; sans version lisible, elle part comme les autres. */
+    @Test
+    fun supprimer_en_attente_rend_sa_version_envoyee_a_une_station_remise_en_edition() = runTest {
+        store.upsertStation("sa", station("A").copy(stationName = "envoyée"))
+        store.marquerStationEnvoyee("sa", "A", 100)
+        store.upsertStation("sa", station("B"))
+        store.marquerStationEnvoyee("sa", "B", 101)
+        val envoyee = store.stationsDeSaisie("sa").first { it.id == "A" }
+        store.upsertStation(
+            "sa",
+            envoyee.copy(stationName = "modifiée", envoyeGeoNature = false, origineEnvoyee = true, origineJson = envoyee.versOrigineJson()),
+        )
+        store.upsertStation("sa", store.stationsDeSaisie("sa").first { it.id == "B" }.copy(stationName = "illisible", envoyeGeoNature = false, origineEnvoyee = true, origineJson = "{"))
+        assertFalse(store.charger().single().envoyeGeoNature)
+
+        assertEquals(1, store.supprimerEnAttente())
+
+        val saisie = store.charger().single()
+        assertTrue(saisie.envoyeGeoNature)
+        val restauree = saisie.stations.single()
+        assertEquals("A", restauree.id)
+        assertEquals("envoyée", restauree.stationName)
+        assertEquals(100, restauree.idStationServeur)
+        assertTrue(restauree.envoyeGeoNature)
+        assertFalse(restauree.origineEnvoyee)
+        assertNull(restauree.origineJson)
+        assertNull(restauree.empreinteOrigine)
     }
 }

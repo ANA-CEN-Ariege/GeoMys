@@ -57,6 +57,32 @@ class OutboxMonitoringTest {
         assertEquals(3, outbox.tout().size)
     }
 
+    /** Une saisie restée SENDING (appli arrêtée en plein envoi) attend toujours : le prochain envoi
+     *  la reprend. Elle compte, et part avec ce que « Supprimer » efface. */
+    @Test
+    fun une_saisie_restee_en_cours_d_envoi_compte_encore() = runTest {
+        outbox.ajouter(saisie("a", etat = SaisieEnAttente.Etat.SENDING))
+        outbox.ajouter(saisie("b", etat = SaisieEnAttente.Etat.SENT))
+        assertEquals(1, outbox.countEnAttente())
+        assertEquals(listOf("a"), outbox.nonEnvoyees().map { it.uuid })
+        assertTrue(outbox.enAttente().isEmpty(), "l'envoi, lui, la requalifie d'abord")
+    }
+
+    @Test
+    fun supprimer_en_attente_ne_garde_que_les_envoyees() = runTest {
+        outbox.ajouter(saisie("visite", etat = SaisieEnAttente.Etat.ERROR))
+        outbox.ajouter(saisie("obs-envoyee", parent = "visite", etat = SaisieEnAttente.Etat.SENT))
+        outbox.ajouter(saisie("obs-a-envoyer", parent = "visite"))
+        outbox.ajouter(saisie("seule", etat = SaisieEnAttente.Etat.SENDING))
+        outbox.ajouter(saisie("ancienne", etat = SaisieEnAttente.Etat.SENT))
+
+        val retirees = outbox.supprimerEnAttente()
+
+        assertEquals(listOf("visite", "obs-a-envoyer", "seule"), retirees?.map { it.uuid })
+        assertEquals(listOf("obs-envoyee", "ancienne"), outbox.tout().map { it.uuid }, "l'historique reste")
+        assertEquals(0, outbox.countEnAttente())
+    }
+
     @Test
     fun mettre_a_jour_change_l_etat() = runTest {
         outbox.ajouter(saisie("a"))

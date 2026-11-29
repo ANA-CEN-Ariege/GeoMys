@@ -104,4 +104,32 @@ class SortieStoreTest {
         assertEquals(1, sorties.size)
         assertEquals("b", sorties[0].id)
     }
+
+    /** « Supprimer » avant un changement de serveur ou de compte : les envoyées et les importées
+     *  restent. */
+    @Test
+    fun supprimer_en_attente_garde_les_envoyees_et_les_importees() = runTest {
+        store.ajouter(Sortie(id = "envoyee", envoyeGeoNature = true))
+        store.ajouter(Sortie(id = "importee", estImportee = true))
+        store.ajouter(Sortie(id = "a"))
+        store.ajouter(Sortie(id = "b", derniereErreurEnvoi = "Pas de réseau"))
+
+        assertEquals(listOf("b", "a"), store.enAttente().map { it.id })
+        assertEquals(listOf("b", "a"), store.supprimerEnAttente()?.map { it.id })
+        assertEquals(listOf("importee", "envoyee"), store.charger().map { it.id })
+        assertTrue(store.enAttente().isEmpty())
+    }
+
+    /** Le brouillon de la session de saisie, écrit après coup sous l'id d'une sortie supprimée, ne la
+     *  recrée pas ; une autre sortie absente s'ajoute toujours. */
+    @Test
+    fun une_sortie_supprimee_ne_revient_pas_par_remplacer() = runTest {
+        store.ajouter(Sortie(id = "a"))
+        store.supprimerEnAttente()
+
+        assertTrue(store.remplacer("a", Sortie(id = "a", distanceTotale = 12.0)))
+        assertTrue(store.charger().isEmpty())
+        store.remplacer("b", Sortie(id = "b"))
+        assertEquals(listOf("b"), store.charger().map { it.id })
+    }
 }

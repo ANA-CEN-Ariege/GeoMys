@@ -48,6 +48,9 @@ private class VerrousEnvoiOccHab {
     private val acces = SynchronizedObject()
     private val verrous = mutableMapOf<String, Mutex>()
     fun pour(saisieId: String): Mutex = synchronized(acces) { verrous.getOrPut(saisieId) { Mutex() } }
+
+    /** Une saisie au moins est sous son verrou : un envoi est en cours. */
+    fun unPris(): Boolean = synchronized(acces) { verrous.values.any { it.isLocked } }
 }
 
 /** Résultat d'un envoi de saisie OccHab : [succes] + [message] humanisé prêt à afficher. */
@@ -66,6 +69,10 @@ class EnvoiOccHab(
 ) {
 
     private val verrous = VerrousEnvoiOccHab()
+
+    /** Une saisie OccHab est en cours d'envoi, quel que soit l'écran qui l'a lancé (la carte, « Mes
+     *  stations ») : les Paramètres n'envoient ni ne suppriment alors tout ce qui attend. */
+    val envoiEnCours: Boolean get() = verrous.unPris()
 
     /**
      * Envoie une SAISIE OccHab (ses stations) vers GeoNature et tient le store à jour, sur le modèle

@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -69,6 +70,7 @@ import fr.ariegenature.geomys.ui.composants.ChampTexte
 import fr.ariegenature.geomys.ui.composants.DialogueAlerte
 import fr.ariegenature.geomys.ui.composants.DialogueConfirmation
 import fr.ariegenature.geomys.ui.composants.DialogueListe
+import fr.ariegenature.geomys.ui.composants.DialogueProgression
 import fr.ariegenature.geomys.ui.composants.IndicateurActivite
 import fr.ariegenature.geomys.ui.composants.LocalToasts
 import fr.ariegenature.geomys.ui.composants.RetourSysteme
@@ -174,14 +176,41 @@ fun ParametresScreen(vm: ParametresViewModel, onFermer: () -> Unit, onTaxonsList
             },
             onFermer = vm::fermerTaxonsParListes,
         )
-        val changement = vm.changementServeur
+        val changement = vm.changementIdentite
         // Une alerte, pas une feuille d'actions : sous iOS, ce long message y coupait les boutons.
+        // Des saisies en attente : Envoyer (si la connexion enregistrée le permet), Supprimer ou
+        // Annuler (demande du 29 novembre 2026) ; sinon Changer ou Annuler. Une alerte neuve à chaque
+        // question : celle d'iOS ne se présente qu'au passage de sa visibilité de faux à vrai.
+        key(vm.numeroQuestion) {
+            DialogueAlerte(
+                changement != null,
+                changement?.titre.orEmpty(),
+                changement?.message.orEmpty(),
+                when {
+                    changement == null -> emptyList()
+                    changement.enAttente > 0 -> listOfNotNull(
+                        BoutonAlerte("Envoyer", action = vm::envoyerAvantChangement).takeIf { changement.envoiPossible },
+                        BoutonAlerte("Supprimer", destructif = true, action = vm::demanderSuppression),
+                        BoutonAlerte("Annuler", annulation = true, action = vm::annulerChangement),
+                    )
+                    else -> listOf(
+                        BoutonAlerte("Annuler", annulation = true, action = vm::annulerChangement),
+                        BoutonAlerte("Changer", destructif = true, action = vm::confirmerChangement),
+                    )
+                },
+                vm::annulerChangement,
+            )
+        }
+        val suppression = vm.suppressionAConfirmer
         DialogueAlerte(
-            changement != null,
-            "Changer de serveur ?",
-            changement?.message.orEmpty(),
-            listOf(BoutonAlerte("Annuler", annulation = true), BoutonAlerte("Changer", destructif = true, action = vm::confirmerChangementServeur)),
-            vm::annulerChangementServeur,
+            suppression != null,
+            "Supprimer les saisies ?",
+            suppression?.messageSuppression.orEmpty(),
+            listOf(
+                BoutonAlerte("Annuler", annulation = true, action = vm::annulerSuppression),
+                BoutonAlerte("Supprimer", destructif = true, action = vm::confirmerSuppression),
+            ),
+            vm::annulerSuppression,
         )
         DialogueConfirmation(
             vm.confirmationVidage,
@@ -191,6 +220,9 @@ fun ParametresScreen(vm: ParametresViewModel, onFermer: () -> Unit, onTaxonsList
             listOf(BoutonAlerte("Annuler", annulation = true), BoutonAlerte("Vider le cache", destructif = true, action = vm::viderLeCache)),
             vm::fermerVidage,
         )
+        // Posé en dernier, au-dessus de la coche : rien ne se touche pendant l'envoi ou la suppression
+        // des saisies en attente, et Retour d'Android est avalé.
+        DialogueProgression(vm.operationEnCours != null, vm.operationEnCours.orEmpty())
     }
 }
 
@@ -226,7 +258,7 @@ private fun ColumnScope.SectionConnexion(vm: ParametresViewModel, versionDeTest:
         "Tester la connexion",
         onClick = vm::testerConnexion,
         modifier = Modifier.fillMaxWidth().margesAndroid(haut = 16.dp),
-        actif = !vm.testEnCours && !vm.synchroEnCours,
+        actif = !vm.testEnCours && !vm.synchroEnCours && vm.operationEnCours == null,
         enCours = vm.testEnCours,
         texteEnCours = "Test en cours…",
     )

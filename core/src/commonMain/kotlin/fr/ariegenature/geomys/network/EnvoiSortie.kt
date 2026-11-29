@@ -76,6 +76,9 @@ private class VerrousEnvoiSortie {
     private val acces = SynchronizedObject()
     private val verrous = mutableMapOf<String, Mutex>()
     fun pour(sortieId: String): Mutex = synchronized(acces) { verrous.getOrPut(sortieId) { Mutex() } }
+
+    /** Une sortie au moins est sous son verrou : un envoi est en cours. */
+    fun unPris(): Boolean = synchronized(acces) { verrous.values.any { it.isLocked } }
 }
 
 private const val AVERT_PERSISTANCE =
@@ -93,6 +96,11 @@ class EnvoiSortie(
 
     internal val envoisNonPersistes = EnvoisNonPersistes()
     private val verrous = VerrousEnvoiSortie()
+
+    /** Une sortie est en cours d'envoi, quel que soit l'écran qui l'a lancé (l'envoi va au bout
+     *  même si cet écran se ferme) : les Paramètres n'envoient ni ne suppriment alors tout ce qui
+     *  attend. */
+    val envoiEnCours: Boolean get() = verrous.unPris()
 
     /** Envoie [sortie] vers GeoNature et tient le store à jour : marquée envoyée (erreur précédente
      *  effacée) en cas de succès ; erreur HUMANISÉE persistée sinon (→ cadre rouge dans « Mes

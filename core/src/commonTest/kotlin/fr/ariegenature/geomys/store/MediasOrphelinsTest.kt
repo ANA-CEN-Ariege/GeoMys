@@ -89,4 +89,29 @@ class MediasOrphelinsTest {
     fun sans_dossier_de_medias_rien_a_faire() = runTest {
         assertEquals(0, balayage(decalageMs = 49L * 3600 * 1000).purger())
     }
+
+    /** Après « Supprimer » tout ce qui attend : les médias visés partent aussitôt, sans garde d'âge,
+     *  sauf ceux qu'une saisie gardée référence encore ; un autre orphelin attend le balayage. */
+    @Test
+    fun supprimer_n_efface_que_les_medias_vises_que_plus_rien_ne_reference() = runTest {
+        referencer(occtax = fichier("a.jpg"), suivis = fichier("b.jpg"))
+        val vise = fichier("c.jpg")
+        val encode = fichier("photo du col.jpg").replace(" ", "%20")
+        fichier("orphelin.jpg")
+        val dehors = t.dossier / "ailleurs.jpg"
+        systeme.write(dehors) { writeUtf8("x") }
+
+        val supprimes = balayage(decalageMs = 0).supprimer(
+            listOf(vise, encode, "file://${dossier / "a.jpg"}", "file://${dossier / "b.jpg"}", "file://$dehors", "file://${dossier}/.."),
+        )
+
+        assertEquals(2, supprimes)
+        assertFalse(systeme.exists(dossier / "c.jpg"))
+        assertFalse(systeme.exists(dossier / "photo du col.jpg"), "un nom encodé dans son URI")
+        assertTrue(systeme.exists(dossier / "a.jpg"), "encore référencé par une observation OccTax")
+        assertTrue(systeme.exists(dossier / "b.jpg"), "encore référencé par une saisie des Suivis")
+        assertTrue(systeme.exists(dossier / "orphelin.jpg"), "pas visé : le balayage du démarrage s'en charge")
+        assertTrue(systeme.exists(dehors), "hors de medias/ : jamais touché")
+        assertTrue(systeme.exists(dossier), "le dossier lui-même reste")
+    }
 }

@@ -38,7 +38,8 @@ enum class ChangementConnexion {
     /** Seul le mot de passe a changé : même serveur, même compte. */
     MOT_DE_PASSE,
 
-    /** L'URL ou l'identifiant a changé : les sélections de l'ancienne identité ont été vidées. */
+    /** L'URL ou l'identifiant a changé : les sélections de l'ancienne identité ont été vidées, et son
+     *  utilisateur oublié. */
     IDENTITE,
 }
 
@@ -63,11 +64,20 @@ fun hoteServeur(adresse: String): String? = normaliserAdresseServeur(adresse)?.s
  *  Tout changement invalide les caches de SESSION : le jeton du mot de passe précédent n'a plus
  *  cours. L'IDENTITÉ, c'est l'instance (URL) ou le compte (identifiant), pas le mot de passe : une
  *  rotation ou une faute de frappe corrigée ne change ni de serveur ni de compte, donc les
- *  sélections, les caches propres à l'instance (nomenclatures, stations du serveur) et sa version
- *  restent valides. Changer d'identité purge en plus
- *  les pictogrammes et le cache disque des suivis, dont les ids appartiennent à l'ancienne
+ *  sélections, les caches propres à l'instance (nomenclatures, stations du serveur), sa version,
+ *  l'utilisateur connecté et la station OccHab précédente restent valides. Changer d'identité purge
+ *  en plus les pictogrammes et le cache disque des suivis, dont les ids appartiennent à l'ancienne
  *  instance, et réinitialise les trois sélections OCCTAX : un id de liste ou d'observateur peut
- *  exister sur les deux serveurs et y désigner autre chose.
+ *  exister sur les deux serveurs et y désigner autre chose. Pour la même raison, il oublie
+ *  l'utilisateur connecté (id_role, nom, organisme) et la station OccHab précédente, qui pré-remplit
+ *  la suivante (jeu, observateurs, nomenclatures) : ils appartiennent à l'ancien compte (audit du
+ *  29 novembre 2026, C3 et C7). Le test de connexion réussi, puis la synchro, réécrivent
+ *  l'utilisateur ; « Vider le cache », qui ne change pas de compte, garde l'un et l'autre.
+ *
+ *  Paramètres essaie une nouvelle identité avant de l'enregistrer
+ *  ([fr.ariegenature.geomys.network.GeoNatureAuth.essayerConnexion]) et garde l'essai réussi APRÈS
+ *  cet enregistrement ([fr.ariegenature.geomys.network.GeoNatureAuth.enregistrerEssai]) : dans
+ *  l'autre ordre, la remise à zéro l'effacerait.
  *
  *  Les adresses se comparent normalisées ([normaliserAdresseServeur]) : une barre finale ou une
  *  majuscule ne fait pas un autre serveur. Changer de SERVEUR vide en plus tout ce que la synchro a
@@ -97,13 +107,25 @@ fun ServicesGeoNature.enregistrerConnexion(url: String, login: String, motDePass
     // premier test de connexion.
     config.versionGeoNatureServeur = ""
     config.serveurCompatible = true
+    // L'utilisateur connecté aussi : sur le même serveur, c'est l'autre compte ; sur un autre, son
+    // id_role désigne une autre personne (audit du 29 novembre 2026, C3). Le test réussi, puis la
+    // synchro, écrivent ceux du nouveau compte.
+    config.idRoleUtilisateur = -1
+    config.nomUtilisateur = ""
+    config.idOrganisme = -1
+    // La station OccHab précédente pré-remplit la suivante avec le jeu, les observateurs et les
+    // nomenclatures de l'ancien compte ou de l'ancien serveur (C7) : la suivante repart des défauts
+    // du serveur.
+    config.occhabDetailsPrecedentsJson = ""
     config.reinitialiserSelectionsOcctax()
     return ChangementConnexion.IDENTITE
 }
 
 /** Vide les sélections par défaut d'OCCTAX (jeu de données, liste, observateur) et les caches JSON
  *  qui peuplent leurs menus, plus les champs additionnels OCCTAX et les observateurs d'OccHab.
- *  Appelé par « Vider le cache » et au changement d'identité serveur. */
+ *  Appelé par « Vider le cache » et au changement d'identité serveur. L'utilisateur connecté et la
+ *  station OccHab précédente n'en sont pas : « Vider le cache » ne change pas de compte, et
+ *  [enregistrerConnexion] les oublie lui-même au changement d'identité. */
 fun GeoNatureConfig.reinitialiserSelectionsOcctax() {
     idDataset = ""
     nomDataset = ""

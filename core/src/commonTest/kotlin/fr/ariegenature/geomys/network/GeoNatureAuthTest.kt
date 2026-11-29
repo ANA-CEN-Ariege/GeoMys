@@ -198,6 +198,21 @@ class GeoNatureAuthTest {
     }
 
     @Test
+    fun un_serveur_trop_ancien_garde_l_utilisateur_recu_avec_le_jeton() = runTest {
+        // Comme avant la scission du test de connexion (29 novembre 2026) : l'identité est écrite
+        // dès le jeton reçu, même si la version refuse ensuite le serveur.
+        serveur.repondreJson(200, """{"access_token":"t","user":{"id_role":42,"id_organisme":3,"nom_complet":"MARTIN Alice"}}""")
+        serveur.repondreJson(200, """{"GEONATURE_VERSION":"2.14.2"}""")
+        val c = config()
+        assertFalse(auth.testerConnexion(c).first)
+        assertEquals(42, c.idRoleUtilisateur)
+        assertEquals("MARTIN Alice", c.nomUtilisateur)
+        assertEquals(3, c.idOrganisme)
+        assertEquals("2.14.2", c.versionGeoNatureServeur)
+        assertFalse(c.serveurCompatible)
+    }
+
+    @Test
     fun redirection_vers_la_page_de_login_signifie_identifiants_incorrects() = runTest {
         serveur.repondre(302, "", "Location" to "${serveur.base}/#/login")
         assertEquals(Pair(false, "Identifiant ou mot de passe incorrect"), auth.testerConnexion(config()))
@@ -241,5 +256,105 @@ class GeoNatureAuthTest {
         assertEquals(Pair(false, "Identifiant ou mot de passe incorrect"), auth.testerConnexion(config()))
         serveur.repondre(404)
         assertEquals(Pair(false, "URL serveur introuvable (HTTP 404) — vérifiez l'adresse"), auth.testerConnexion(config()))
+    }
+
+    // ── Essayer une connexion avant de l'enregistrer (audit du 29 novembre 2026, C1) ──
+
+    /** La connexion enregistrée, testée, et son utilisateur. */
+    private fun connexionEnregistree() = config().apply {
+        idRoleUtilisateur = 8
+        nomUtilisateur = "MARTIN Paul"
+        idOrganisme = 5
+        versionGeoNatureServeur = "2.16.0"
+        serveurCompatible = true
+    }
+
+    @Test
+    fun essayer_une_connexion_rend_l_utilisateur_et_la_version_sans_rien_ecrire() = runTest {
+        serveur.repondreJson(200, """{"access_token":"t","user":{"id_role":42,"id_organisme":3,"nom_complet":"MARTIN Alice"}}""")
+        serveur.repondreJson(200, """{"GEONATURE_VERSION":"2.17.5"}""")
+        val essai = auth.essayerConnexion("https://autre.test", "bob", "secret", compatibleSiVersionNonLue = false)
+        assertEquals(
+            EssaiConnexion(true, "Connexion réussie", idRole = 42, nomComplet = "MARTIN Alice", idOrganisme = 3, version = "2.17.5", compatible = true),
+            essai,
+        )
+        // Les requêtes du test de connexion, vers l'adresse essayée et avec ses identifiants.
+        val (login, version) = serveur.requetes
+        assertEquals("autre.test", login.url.host)
+        assertEquals("/api/auth/login", login.url.encodedPath)
+        assertTrue(login.texte.contains("\"login\":\"bob\""))
+        assertTrue(login.texte.contains("\"password\":\"secret\""))
+        assertEquals("autre.test", version.url.host)
+        assertEquals("/api/gn_commons/config", version.url.encodedPath)
+        // L'essai ne reçoit aucune configuration, et n'ouvre aucune session.
+        assertNull(auth.sessionEnCache("https://autre.test", "bob"))
+
+        // L'enregistrer écrit ce qu'écrivait le test de connexion.
+        val c = connexionEnregistree()
+        auth.enregistrerEssai(c, essai)
+        assertEquals(42, c.idRoleUtilisateur)
+        assertEquals("MARTIN Alice", c.nomUtilisateur)
+        assertEquals(3, c.idOrganisme)
+        assertEquals("2.17.5", c.versionGeoNatureServeur)
+        assertTrue(c.serveurCompatible)
+    }
+
+    @Test
+    fun l_essai_d_un_serveur_trop_ancien_rend_aussi_l_utilisateur() = runTest {
+        serveur.repondreJson(200, """{"access_token":"t","user":{"id_role":42}}""")
+        serveur.repondreJson(200, """{"GEONATURE_VERSION":"2.14.2"}""")
+        val essai = auth.essayerConnexion(serveur.base, "alice", "pwd", compatibleSiVersionNonLue = true)
+        assertFalse(essai.succes)
+        assertTrue(essai.message.startsWith("GeoNature v2.14.2 détecté"), essai.message)
+        assertEquals(42, essai.idRole, "rendu dès que le jeton est reçu")
+        assertEquals("2.14.2", essai.version)
+        assertEquals(false, essai.compatible)
+        // Enregistré, il refuse le serveur et garde l'utilisateur, comme le test de connexion ; ce que
+        // la réponse ne dit pas reste.
+        val c = connexionEnregistree()
+        auth.enregistrerEssai(c, essai)
+        assertFalse(c.serveurCompatible)
+        assertEquals("2.14.2", c.versionGeoNatureServeur)
+        assertEquals(42, c.idRoleUtilisateur)
+        assertEquals("MARTIN Paul", c.nomUtilisateur)
+        assertEquals(5, c.idOrganisme)
+    }
+
+    @Test
+    fun une_version_non_lue_suit_le_verdict_demande_sans_changer_celui_enregistre() = runTest {
+        serveur.repondreJson(200, """{"access_token":"t","user":{"id_role":42,"id_organisme":0}}""")
+        serveur.repondre(404)
+        val accepte = auth.essayerConnexion(serveur.base, "alice", "pwd", compatibleSiVersionNonLue = true)
+        assertEquals(EssaiConnexion(true, CONNEXION_SANS_VERSION, idRole = 42), accepte, "un organisme 0 n'en est pas un")
+        serveur.repondreJson(200, """{"access_token":"t","user":{"id_role":42}}""")
+        serveur.repondre(404)
+        val refuse = auth.essayerConnexion(serveur.base, "alice", "pwd", compatibleSiVersionNonLue = false)
+        assertEquals(EssaiConnexion(false, VERSION_NON_LUE_REFUS_MAINTENU, idRole = 42), refuse)
+        // Enregistré, il ne touche ni à la version ni au verdict.
+        val c = connexionEnregistree().apply { serveurCompatible = false }
+        auth.enregistrerEssai(c, accepte)
+        assertFalse(c.serveurCompatible)
+        assertEquals("2.16.0", c.versionGeoNatureServeur)
+        assertEquals(42, c.idRoleUtilisateur)
+        assertEquals(5, c.idOrganisme)
+    }
+
+    @Test
+    fun un_essai_sans_jeton_ne_rend_ni_n_ecrit_aucun_utilisateur() = runTest {
+        serveur.repondre(401)
+        val refuse = auth.essayerConnexion(serveur.base, "bob", "faux", compatibleSiVersionNonLue = true)
+        assertEquals(EssaiConnexion(false, "Identifiant ou mot de passe incorrect"), refuse)
+        serveur.couperLeReseau()
+        val horsLigne = auth.essayerConnexion(serveur.base, "bob", "secret", compatibleSiVersionNonLue = true)
+        assertFalse(horsLigne.succes)
+        assertEquals(EssaiConnexion(false, horsLigne.message), horsLigne)
+        val c = connexionEnregistree()
+        auth.enregistrerEssai(c, refuse)
+        auth.enregistrerEssai(c, horsLigne)
+        assertEquals(8, c.idRoleUtilisateur)
+        assertEquals("MARTIN Paul", c.nomUtilisateur)
+        assertEquals(5, c.idOrganisme)
+        assertEquals("2.16.0", c.versionGeoNatureServeur)
+        assertTrue(c.serveurCompatible)
     }
 }

@@ -1306,3 +1306,61 @@ Question de l'utilisateur : « pourquoi sur l'iPhone, l'identifiant et le mot de
 
   Contre-épreuve : l'identifiant déclaré adresse électronique, le test iOS échoue.
 - **Essayé par l'utilisateur sur l'iPhone 16** (version de debug) : « maintenant les champs proposent de choisir dans le coffre-fort ».
+
+## 94. Changement de serveur ou de compte : test avant enregistrement, saisies en attente, utilisateur (29 novembre)
+
+Question de l'utilisateur : « quand on change de serveur ou de compte sur le même serveur, est-ce que le rechargement des données est correct ? ». L'audit du jour (`AUDIT-2026-11-29-changement-serveur-compte.md`, local) a confirmé seize constats. L'utilisateur a demandé de corriger les six premiers, et, pour les saisies en attente, « un avertissement pour proposer Envoyer, Supprimer, Annuler ».
+
+- **Test avant enregistrement (C1).** Un autre serveur ou un autre compte se teste sans être enregistré (`GeoNatureAuth.essayerConnexion`, qui n'écrit rien).
+  - Un échec ne change rien, qu'il vienne d'une faute de frappe ou de l'absence de réseau. Les données, les sélections et l'utilisateur de la connexion enregistrée restent ; les champs gardent ce qui a été tapé. Avant, l'enregistrement et la purge précédaient le test : hors réseau, Paramètres ne se quittait plus.
+  - Une réussite demande confirmation s'il y a quelque chose à perdre (données chargées, saisies en attente), et sinon s'applique aussitôt.
+  - L'enregistrement (`enregistrerConnexion`, qui purge) précède l'écriture de l'essai (`enregistrerEssai` : utilisateur, version, compatibilité).
+  - Un nouveau mot de passe seul, et la première configuration, gardent l'ancien flux : enregistrement, puis test (M29).
+- **Une confirmation pour le serveur comme pour le compte.** « Changer de serveur ? » reste. « Changer de compte ? » est nouveau : les sélections et les données propres au compte sont effacées, les taxons restent. « Annuler » remet les champs, et l'écran tel qu'avant l'édition : sections, versions, et plus de résultat du test d'une autre connexion.
+- **Saisies en attente.** Le message les compte par module (OccTax, Suivis, OccHab) et propose trois choix.
+  - « Envoyer » : tout part avec la connexion enregistrée, donc vers l'ancien serveur et sous l'ancien compte, sous un voile qui bloque l'écran (`envoyerToutCeQuiAttend`, `envoi/ToutCeQuiAttend.kt`).
+    - Le changement n'a lieu que si tout est parti. Sinon la question revient, avec ce qui reste et la raison : pas de réseau, saisie sans espèce reconnue, pas de droit de création…
+    - « Envoyer » n'est proposé que si la connexion enregistrée le permet : mot de passe connu, serveur pris en charge.
+    - L'avertissement « Donnée exceptionnelle » n'est pas vérifié ici : il n'est qu'indicatif.
+  - « Supprimer » : une seconde question, puis seules les saisies en attente quittent le téléphone (`supprimerToutCeQuiAttend`), avec leurs seuls médias, puis le changement.
+    - Restent : les saisies envoyées, les importées, et les stations OccHab déjà envoyées. Une station envoyée puis modifiée reprend sa version envoyée.
+    - La suppression est refusée pendant un envoi. Une écriture ratée laisse la connexion telle quelle et le dit.
+  - « Annuler » : rien ne change.
+
+  Une saisie ne peut donc plus partir vers un autre serveur, ni sous un autre compte, que le sien (C2, et M49 pour les changements à venir). Conséquence voulue : un serveur qui change seulement d'adresse ne garde plus les saisies en attente. Il faut les envoyer avant, à l'ancienne adresse ; si elle ne répond plus, restent « Supprimer » et « Annuler ».
+- **La coche et « Charger » (C4).**
+  - ✓ sur une configuration incomplète passe, pour un autre serveur ou un autre compte, par le même test et la même question. Elle refuse une adresse vide ou invalide : vide, elle effaçait tout. Sur une configuration complète, rien ne change (M46).
+  - « Charger » refuse une connexion modifiée : il l'enregistrait sans test.
+  - Les sections restent masquées tant que la connexion est modifiée, même si un chargement ou une vérification de version se termine entre-temps.
+  - Pas de changement de serveur ni de compte pendant un chargement (C10, en partie).
+- **Utilisateur connecté (C3, C9).** Un changement de serveur ou de compte efface l'id_role, le nom et l'organisme de l'ancien. Le test réussi écrit ceux du nouveau. La synchro les réécrit depuis son propre login, même si l'étape des nomenclatures échoue ; avant, elle jetait l'id_role. « Vider le cache » et un nouveau mot de passe les gardent.
+- **Relevé OccHab précédent (C7).** Il est effacé au changement de serveur ou de compte : la première station repart des valeurs par défaut du serveur, et non plus de l'observateur et des nomenclatures de l'ancienne identité. « Vider le cache » et un nouveau mot de passe le gardent.
+- **Impasse « Taxons déjà à jour » (C8).** Une liste restée incomplète qui n'est plus à charger ne verrouille plus Paramètres : celle du jeu de l'ancien compte, par exemple, ou une liste abandonnée. Le chargement « déjà à jour » que prescrit le bandeau lève son verdict. Celui des listes des Suivis reste quand le chargement ne les a pas lues (saisie simplifiée), car le mode pro en a besoin.
+- **Comptes.** Ce que comptent l'accueil et la question est exactement ce que « Supprimer » efface. Une donnée des Suivis restée « en cours d'envoi » (application fermée pendant l'envoi) compte désormais sur l'accueil et dans « Mes visites ». Son « Tout envoyer » la reprend.
+- **Relecture du 29 novembre** (quatre relecteurs, puis un sceptique par constat), corrections :
+  - sous iOS, l'alerte revient après un « Envoyer » vite répondu, car chaque question porte un nouveau numéro ;
+  - les messages d'une suppression refusée ou inachevée sont justes ;
+  - le verdict des listes des Suivis est gardé en saisie simplifiée ;
+  - « Tout envoyer » de « Mes visites » s'ouvre pour une donnée restée « en cours d'envoi » ;
+  - le message OccHab de « Supprimer » est juste.
+- **Restent ouverts** : C11 à C16 (adresse TaxHub de secours, chargement simplifié en échec partiel, droits gardés quand leur relecture échoue, nomenclatures effacées au changement de compte, verdict « Donnée exceptionnelle », messages de l'ancienne connexion).
+
+  MODES-SAISIE n'est pas concerné : la connexion est la même dans les deux modes.
+- **Tests** :
+  - `ChangementServeurTest` (JVM, 16 tests), avec un serveur simulé à deux serveurs et deux comptes :
+    - le serveur puis le compte, testés avant la question et appliqués seulement après le oui ;
+    - le test raté, et hors réseau, qui ne change rien ;
+    - Envoyer vers l'ancien serveur sous l'ancien compte, puis le changement ;
+    - l'envoi incomplet, et l'envoi sans rien d'envoyable, qui reposent la question ;
+    - Supprimer et sa seconde question ;
+    - la coche sur une configuration incomplète, l'adresse vide, « Charger » refusé.
+  - Socle :
+    - `GeoNatureAuthTest` (essai pur) ;
+    - `ParametresGeoNatureTest` (identité et relevé OccHab effacés) ;
+    - `UtilisateurDeLaSynchroTest` et `SyncRunnerTest` (id_role repris par la synchro) ;
+    - `ListeIncompleteTest` (C8, et verdict des Suivis gardé) ;
+    - `ToutCeQuiAttendTest` et `EnvoiGroupeTest` ;
+    - tests des stores (`SortieStoreTest`, `OutboxMonitoringTest`, `OccHabSaisieStoreTest`, `MediasOrphelinsTest`, `EnvoisEnAttenteTest`).
+
+  Passent : `core` (1 280 tests sur la JVM, 1 275 sur le simulateur iOS), `ui` (190 sur la JVM, 38 sur le simulateur), l'APK de debug.
+- **Pas encore essayé sur les téléphones** (A12, iPhone 16).

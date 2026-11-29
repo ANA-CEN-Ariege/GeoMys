@@ -25,6 +25,7 @@ package fr.ariegenature.geomys.store
 
 import fr.ariegenature.geomys.model.OccHabSaisie
 import fr.ariegenature.geomys.model.OccHabStation
+import fr.ariegenature.geomys.occhab.origine
 import fr.ariegenature.geomys.store.io.FichierAtomique
 import fr.ariegenature.geomys.store.io.StoreFichierJson
 import fr.ariegenature.geomys.store.io.sansNulExplicite
@@ -51,6 +52,60 @@ class OccHabStore(fichier: FichierAtomique) :
     /** Supprime toute la saisie [id] (cascade sur ses stations). */
     suspend fun supprimer(id: String) {
         muter { liste -> liste.removeAll { it.id == id } }
+    }
+
+    /** Les saisies qui attendent d'être envoyées : une station au moins pas encore partie, ou aucune
+     *  station (l'onglet « À envoyer » de « Mes stations »). C'est ce que comptent les pastilles de
+     *  l'accueil et la question posée à un changement de serveur ou de compte, et ce que règle
+     *  [supprimerEnAttente]. */
+    suspend fun enAttente(): List<OccHabSaisie> = charger().filter { !it.envoyeGeoNature }
+
+    /** « Supprimer » ce qui attend, avant un changement de serveur ou de compte, EN UNE ÉCRITURE :
+     *  dans chaque saisie [enAttente], les stations pas encore envoyées sont retirées, même en envoi
+     *  incertain (seule la copie du téléphone disparaît). Une copie ENVOYÉE remise en édition
+     *  ([OccHabStation.origineEnvoyee]) reprend sa version envoyée ([OccHabStation.origineJson]),
+     *  comme quand son contenu revient à l'identique ; illisible, elle est retirée comme les autres
+     *  (elle reste sur GeoNature et dans le cache des stations du serveur). Une copie de station
+     *  importée disparaît : la carte remontre la station du serveur. Une saisie vidée disparaît ; les
+     *  autres, recalculées, ne gardent que des stations envoyées et passent sous « Envoyées ». Rend le
+     *  nombre de saisies réglées (toutes celles qui attendaient), ou null si l'écriture a échoué :
+     *  rien n'est alors retiré. */
+    suspend fun supprimerEnAttente(): Int? {
+        var reglees = 0
+        val ok = muter { liste ->
+            reglees = 0
+            val iterateur = liste.listIterator()
+            while (iterateur.hasNext()) {
+                val saisie = iterateur.next()
+                if (saisie.envoyeGeoNature) continue
+                reglees++
+                val gardees = saisie.stations.mapNotNull { st ->
+                    when {
+                        st.envoyeGeoNature -> st
+                        st.origineEnvoyee -> versionEnvoyee(st)
+                        else -> null
+                    }
+                }
+                if (gardees.isEmpty()) iterateur.remove() else iterateur.set(recalc(saisie.copy(stations = gardees)))
+            }
+        }
+        return if (ok) reglees else null
+    }
+
+    /** La copie envoyée [station], remise en édition, telle qu'elle était partie ; null si cette
+     *  version est illisible. */
+    private fun versionEnvoyee(station: OccHabStation): OccHabStation? {
+        val envoyee = station.origine() ?: return null
+        return envoyee.copy(
+            id = station.id,
+            idStationServeur = envoyee.idStationServeur ?: station.idStationServeur,
+            envoyeGeoNature = true,
+            envoiIncertain = false,
+            derniereErreurEnvoi = null,
+            empreinteOrigine = null,
+            origineEnvoyee = false,
+            origineJson = null,
+        )
     }
 
     /** Sauvegarde AU FIL DE L'EAU d'une station dans la saisie [saisieId] : insère ou remplace la
