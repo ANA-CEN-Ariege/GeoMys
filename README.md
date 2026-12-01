@@ -14,6 +14,8 @@ GeoMys succède à [GeoMys-Android](https://github.com/ANA-CEN-Ariege/GeoMys-and
 
 Développée par l'[ANA - CEN Ariège](https://ariegenature.fr/).
 
+👉 **Installer** : [Google Play](https://play.google.com/store/apps/details?id=fr.ariegenature.public.geomys) pour Android, [App Store](https://apps.apple.com/fr/app/geomys/id6839548205) pour iPhone.
+
 👉 **Documentation** :
 - [`MODES-SAISIE.html`](MODES-SAISIE.html) : le mode pro et le mode simplifié, pour les utilisateurs ([`MODES-SAISIE.md`](MODES-SAISIE.md) pour le détail).
 - [Notes de version](https://github.com/ANA-CEN-Ariege/GeoMys/releases) : les nouveautés de chaque version.
@@ -22,14 +24,15 @@ Développée par l'[ANA - CEN Ariège](https://ariegenature.fr/).
 
 | Canal | Identifiant | Ce qui est publié | Mise à jour |
 |---|---|---|---|
-| Google Play | `fr.ariegenature.public.geomys`, celui de GeoMys-Android sur Google Play | l'application | gérée par le Store |
+| [Google Play](https://play.google.com/store/apps/details?id=fr.ariegenature.public.geomys) | `fr.ariegenature.public.geomys`, celui de GeoMys-Android sur Google Play | l'application Android | gérée par le Store |
+| [App Store](https://apps.apple.com/fr/app/geomys/id6839548205) | `fr.ariegenature.geomys` | l'application iPhone | gérée par le Store |
 | GitHub | `fr.ariegenature.public.geomys` | un APK signé, joint à chaque [version publiée](https://github.com/ANA-CEN-Ariege/GeoMys/releases) (étiquette `vX.Y.Z`), pour processeurs ARM 64 et 32 bits | à la main : l'application ne cherche pas de mise à jour |
 
 Les versions de test (debug, mesure) ont leur propre identifiant, `fr.ariegenature.geomys.common`, et cohabitent avec la version publiée sur un même téléphone.
 
 **Reprise de GeoMys-Android.** Installée par-dessus GeoMys-Android de Google Play, GeoMys reprend au premier lancement ses relevés OccTax et ses stations OccHab non envoyés, et relit sur place ses réglages, son mot de passe chiffré, ses visites des Suivis en attente, ses photos et ses cartes MBTiles (`RepriseGeoMysAndroid`). Une installation déjà configurée garde le mode pro. GeoMys-Android installé depuis GitHub (`fr.ariegenature.geomys`) est une autre application : ses saisies ne sont pas reprises, il faut les envoyer avant de changer.
 
-**iOS.** Les versions publiées sur GitHub ne contiennent que l'APK Android. L'application iOS se compile avec Xcode (voir [Développement](#développement)).
+**iOS.** L'application iPhone s'installe depuis l'App Store. Chaque version iOS y passe séparément l'examen d'Apple : l'App Store n'a donc pas toujours la même version que Google Play. Les versions publiées sur GitHub ne contiennent que l'APK Android ; l'application iOS se compile aussi avec Xcode (voir [Développement](#développement)).
 
 Il faut un compte sur une instance GeoNature 2.15 ou plus récente, et un téléphone sous Android 7 (API 24) ou plus récent, ou un iPhone sous iOS 17 ou plus récent.
 
@@ -305,7 +308,7 @@ Les défauts de GeoMys-Android que le portage reproduisait sont corrigés ([`LOT
 
 | | Android | iOS |
 |---|---|---|
-| Identifiant | `fr.ariegenature.public.geomys` (release, celui de GeoMys-Android sur Google Play) ; `fr.ariegenature.geomys.common` (versions de test) | `fr.ariegenature.geomys` (configuration Release, celle d'un dépôt sur l'App Store) ; `fr.ariegenature.geomys.common` (configuration Debug) |
+| Identifiant | `fr.ariegenature.public.geomys` (release, celui de GeoMys-Android sur Google Play) ; `fr.ariegenature.geomys.common` (versions de test) | `fr.ariegenature.geomys` (configuration Release, celle de l'App Store) ; `fr.ariegenature.geomys.common` (configuration Debug) |
 | Signature | clé de GeoMys-Android, hors du dépôt (`keystore.properties`) | `TEAM_ID` dans `Config.xcconfig` : équipe de l'ANA, qui publie sur l'App Store et signe aussi les versions de test |
 | Appareils | téléphones et tablettes Android | iPhone (`TARGETED_DEVICE_FAMILY = 1`) ; sur iPad, en mode compatibilité iPhone |
 | Nom sous l'icône | `androidApp/src/main/res/values/strings.xml` | `APP_DISPLAY_NAME` dans `iosApp/Configuration/Config.xcconfig` |
