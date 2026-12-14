@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -49,6 +50,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -67,9 +69,16 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import fr.ariegenature.geomys.model.AdditionalFieldDef
 import fr.ariegenature.geomys.model.WidgetType
 import fr.ariegenature.geomys.monitoring.form.PropositionTaxon
@@ -105,13 +114,16 @@ import fr.ariegenature.geomys.ui.composants.styleSaisieIos
 import fr.ariegenature.geomys.ui.composants.styleSaisieMaterial
 import fr.ariegenature.geomys.ui.theme.CouleursGeoMys
 import fr.ariegenature.geomys.util.maintenantMillis
+import kotlinx.coroutines.delay
 
 /** `.secondary` de SwiftUI en mode sombre : libellés et aides des champs additionnels. */
 private val SECONDAIRE_IOS = Color(0x99EBEBF5)
 
 /** Les champs additionnels [etat], dans l'ordre de leurs définitions. L'état du socle n'étant pas
  *  observable, chaque saisie fait relire les champs : la liste se recompose, et chaque champ avec
- *  elle (ils ne sont pas sautables, leurs paramètres ne changeant pas). */
+ *  elle (ils ne sont pas sautables, leurs paramètres ne changeant pas). Les fonctions qui lisent l'état
+ *  pour un champ (listes, choix multiples, taxon) ne le sont pas non plus : sautées, elles gardaient
+ *  l'ancienne valeur à l'écran (signalé le 14 décembre 2026). */
 @Composable
 fun ChampsAdditionnelsVue(etat: EtatChampsAdditionnels, modifier: Modifier = Modifier) {
     var revision by remember(etat) { mutableIntStateOf(0) }
@@ -185,23 +197,50 @@ private fun valeurDateHeure(def: AdditionalFieldDef, s: SelectionDateHeure): Str
  *  dialogue (`multiselect`, nomenclature, observateurs, datalist multiples). */
 private fun casesALaSuite(def: AdditionalFieldDef): Boolean = def.widget == WidgetType.CHECKBOX
 
-/** Le dialogue de choix multiple d'un champ ([ouvert]) ; les choix gardent l'ordre des options. */
+/** Le dialogue de choix multiple d'un champ ([ouvert]) ; les choix gardent l'ordre des options. Il
+ *  s'ouvre dans une fenêtre au-dessus de tout l'écran : posé à l'endroit du champ, dans le formulaire
+ *  qui défile, son voile ne couvrait que le bas du formulaire et sa liste d'options n'avait aucune
+ *  hauteur, rien ne se cochait (signalé le 14 décembre 2026). La fenêtre reste le temps de sa
+ *  disparition animée. */
+@NonSkippableComposable
 @Composable
 private fun DialogueMultiple(def: AdditionalFieldDef, etat: EtatChampsAdditionnels, ouvert: Boolean, relire: () -> Unit, onFermer: () -> Unit) {
+    var pose by remember { mutableStateOf(false) }
+    if (ouvert) pose = true
+    if (!pose) return
+    LaunchedEffect(ouvert) {
+        if (!ouvert) {
+            delay(DUREE_DISPARITION_MS)
+            pose = false
+        }
+    }
     val options = etat.options(def)
     val choisis = etat.choixMultiples(def.fieldName)
-    DialogueChoixMultiple(
-        visible = ouvert,
-        titre = libelleWeb(def),
-        options = options.map { it.second },
-        coches = options.indices.filter { options[it].first in choisis }.toSet(),
-        onValider = { indices ->
-            etat.choisirMultiples(def.fieldName, indices.sorted().map { options[it].first })
-            relire()
-            onFermer()
-        },
-        onFermer = onFermer,
-    )
+    Popup(popupPositionProvider = EcranEntier, onDismissRequest = onFermer, properties = PopupProperties(focusable = true)) {
+        Box(Modifier.fillMaxSize()) {
+            DialogueChoixMultiple(
+                visible = ouvert,
+                titre = libelleWeb(def),
+                options = options.map { it.second },
+                coches = options.indices.filter { options[it].first in choisis }.toSet(),
+                onValider = { indices ->
+                    etat.choisirMultiples(def.fieldName, indices.sorted().map { options[it].first })
+                    relire()
+                    onFermer()
+                },
+                onFermer = onFermer,
+            )
+        }
+    }
+}
+
+/** Le temps de disparition des dialogues (150 ms sous Android, 350 ms la feuille d'iOS), avec une marge. */
+private const val DUREE_DISPARITION_MS = 400L
+
+/** Une fenêtre posée sur tout l'écran, en son coin. */
+private object EcranEntier : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset =
+        IntOffset.Zero
 }
 
 /** L'info-bulle `definition` du web : touchée, elle s'affiche en message. */
@@ -311,6 +350,7 @@ private fun ChampAdditionnelAndroid(def: AdditionalFieldDef, etat: EtatChampsAdd
 
 /** Une liste à choix unique : l'entrée vide du web en tête quand il en a une, la croix d'effacement
  *  d'une nomenclature ou d'observateurs ; une valeur hors des options d'un `select` reste grisée. */
+@NonSkippableComposable
 @Composable
 private fun ListeAndroid(def: AdditionalFieldDef, etat: EtatChampsAdditionnels, relire: () -> Unit) {
     val nom = def.fieldName
@@ -333,6 +373,7 @@ private fun ListeAndroid(def: AdditionalFieldDef, etat: EtatChampsAdditionnels, 
 }
 
 /** Un choix multiple ouvert dans un dialogue : les choix, séparés de virgules. */
+@NonSkippableComposable
 @Composable
 private fun ChoixMultipleAndroid(def: AdditionalFieldDef, etat: EtatChampsAdditionnels, relire: () -> Unit) {
     var ouvert by remember { mutableStateOf(false) }
@@ -353,6 +394,7 @@ private fun ChoixMultipleAndroid(def: AdditionalFieldDef, etat: EtatChampsAdditi
 }
 
 /** Un taxon : le champ, ses propositions dessous tant qu'il a le focus (dès trois lettres). */
+@NonSkippableComposable
 @Composable
 private fun ChampTaxonAndroid(def: AdditionalFieldDef, etat: EtatChampsAdditionnels, relire: () -> Unit) {
     val nom = def.fieldName
@@ -512,6 +554,7 @@ private fun LibelleIos(def: AdditionalFieldDef, taille: Float, modifier: Modifie
 }
 
 /** Une liste à choix unique en menu du système (cf. [ListeAndroid]). */
+@NonSkippableComposable
 @Composable
 private fun ListeIos(def: AdditionalFieldDef, etat: EtatChampsAdditionnels, relire: () -> Unit) {
     val nom = def.fieldName
@@ -533,6 +576,7 @@ private fun ListeIos(def: AdditionalFieldDef, etat: EtatChampsAdditionnels, reli
 }
 
 /** Un choix multiple ouvert dans la feuille de choix (cf. [ChoixMultipleAndroid]). */
+@NonSkippableComposable
 @Composable
 private fun ChoixMultipleIos(def: AdditionalFieldDef, etat: EtatChampsAdditionnels, relire: () -> Unit, enLigne: Boolean = false) {
     var ouvert by remember { mutableStateOf(false) }
@@ -558,6 +602,7 @@ private fun ChoixMultipleIos(def: AdditionalFieldDef, etat: EtatChampsAdditionne
 
 /** Un taxon : le champ nu, ses propositions en lignes dessous tant qu'il a le focus (dès trois
  *  lettres) ; [enLigne] : dans une section de formulaire. */
+@NonSkippableComposable
 @Composable
 private fun ChampTaxonIos(def: AdditionalFieldDef, etat: EtatChampsAdditionnels, relire: () -> Unit, enLigne: Boolean) {
     val nom = def.fieldName

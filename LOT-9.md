@@ -1363,4 +1363,19 @@ Question de l'utilisateur : « quand on change de serveur ou de compte sur le m�
     - tests des stores (`SortieStoreTest`, `OutboxMonitoringTest`, `OccHabSaisieStoreTest`, `MediasOrphelinsTest`, `EnvoisEnAttenteTest`).
 
   Passent : `core` (1 280 tests sur la JVM, 1 275 sur le simulateur iOS), `ui` (190 sur la JVM, 38 sur le simulateur), l'APK de debug.
-- **Pas encore essayé sur les téléphones** (A12, iPhone 16).
+- **Essayé sur les téléphones par l'utilisateur** (signalé le 2 décembre) : aucun problème remonté.
+
+## 95. Champs additionnels OccTax : listes, choix multiples et taxon de nouveau utilisables (14 décembre)
+
+Signalé par des utilisateurs d'un autre serveur, sous Android, en saisie multi-taxons : « impossible de sélectionner une valeur pour les champs additionnels », les autres champs allant bien. Leur serveur n'a, dans ses champs additionnels OccTax, que des listes, un choix multiple, des nombres et des textes. L'appli les lisait correctement : le défaut était dans l'affichage. Rapport détaillé : `AUDIT-2026-12-14-champs-additionnels.md` (local). Défaut présent depuis dd2b707 (21 octobre), donc dans toutes les versions publiées.
+
+- **Listes et taxon.** L'état des champs additionnels (`EtatChampsAdditionnels`, dans `core`) n'est pas observable : chaque saisie redessine la liste des champs, et chaque champ est `@NonSkippableComposable`. Les fonctions à part qui dessinent une liste (`ListeAndroid`, `ListeIos`), un choix multiple (`ChoixMultipleAndroid`, `ChoixMultipleIos`) ou un taxon (`ChampTaxonAndroid`, `ChampTaxonIos`) recevaient toujours les mêmes paramètres : Compose les sautait.
+  - Une liste enregistrait le choix mais montrait toujours l'ancienne valeur (« Non renseigné », par exemple). « Valider » enregistrait le dernier choix : des relevés envoyés peuvent porter une valeur que l'écran ne montrait pas.
+  - Le champ taxon perdait chaque lettre tapée : aucun taxon ne pouvait être choisi.
+  - Correctif : ces fonctions, et `DialogueMultiple`, sont à leur tour `@NonSkippableComposable`.
+- **Choix multiple.** Son dialogue était composé à l'endroit du champ, dans le formulaire qui défile. Sous Android, le voile et la carte s'inséraient sous le champ ; sous les deux allures, la liste des options (en `weight`) n'avait aucune hauteur : il ne restait que le titre et les boutons. Correctif : `DialogueMultiple` pose le dialogue dans une fenêtre au-dessus de tout l'écran (`Popup` en son coin, qui reste le temps de la disparition animée). Retour sous Android ferme la fenêtre comme « Annuler ». Les Suivis posaient déjà ce dialogue à la racine de l'écran.
+- **Écrans concernés** : tous ceux qui montrent des champs additionnels OccTax (détails du relevé, écran intercalé, caractérisation, dénombrement, fiche de la saisie simplifiée). Sous iOS, les listes à choix unique des détails du relevé, dessinées en ligne, allaient déjà.
+- **Tests** : `ChampsAdditionnelsDetailsReleveTest` (simulateur iOS, allures Android et iOS) tape, coche, choisit dans une liste, dans un choix multiple et tape un taxon, puis relit l'écran et ce que « Valider » enregistre. Avant correctif, la liste, le choix multiple et le taxon échouaient ; après, les 9 tests passent. Passent aussi : `ui` (190 sur la JVM).
+- **Essayé par l'utilisateur sur l'A12** (debug, 14 décembre) : « c'est ok ». Pas essayé sur l'iPhone 16.
+
+  MODES-SAISIE n'est pas concerné : les champs additionnels se comportent de même dans les deux modes.
