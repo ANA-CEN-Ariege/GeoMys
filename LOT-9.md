@@ -1407,3 +1407,13 @@ Ticket n° 2 : dans les listes, un nom de jeu de données trop long était coup�
 - Reste sur une ligne : le champ refermé des listes qui se filtrent au clavier, parce qu'on y tape.
 - **Tests** : pas de test automatique, c'est de l'affichage. Suites passées : `core` (1 286) et `ui` (201).
 - **Essayé sur un Galaxy S22 (Android 16, debug, 24 décembre)** : jeux de données de Paramètres et d'une visite de Chronoventaire. Pas essayé sur iPhone.
+
+## 98. Saisie multi-taxons : le marqueur se montre au centre de la carte dès « + » (24 décembre)
+
+Ticket n° 5 : « + » proposait aussitôt « Valider ce point » sans rien montrer sur la carte, alors que valider sans toucher prenait déjà le centre de la carte. Pas encore publié.
+
+- **Le marqueur s'affiche au centre dès « + »** (`pointAuCentre`, `PointAuCentre`) et y reste quand la carte bouge ou zoome : il montre le point que la validation prendrait, dont la règle ne change pas.
+- Un toucher le pose à l'endroit touché, comme avant ; un appui long le glisse et le pose où on le lâche. Une ligne ou un polygone n'en ont pas.
+- OccHab n'est pas concerné : une station exige un point posé.
+- **Tests** : `PointAuCentreTest` (3). Suites passées : `core` (1 286) et `ui` (201).
+- **Essayé sur un Galaxy S22 (Android 16, debug, 24 décembre)** : « + », carte déplacée, toucher, glisser, mode ligne, « Annuler ». Pas essayé sur iPhone.

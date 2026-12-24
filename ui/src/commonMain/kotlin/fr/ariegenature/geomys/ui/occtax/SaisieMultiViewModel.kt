@@ -94,6 +94,10 @@ class SaisieMultiViewModel(
     var sommets by mutableStateOf<List<LatLon>>(emptyList())
         private set
 
+    /** Un point à placer que rien n'a encore posé : le centre de la carte en tient lieu à la validation
+     *  ([validerPosition]). La carte y montre donc le marqueur dès « + » (ticket n° 5). */
+    val pointAuCentre: Boolean get() = modePositionnement && modeGeom == ModeGeom.POINT && sommets.isEmpty()
+
     /** false (défaut) = carte figée nord en haut ; true = carte tournée par la boussole. */
     var carteSuitBoussole by mutableStateOf(false)
         private set

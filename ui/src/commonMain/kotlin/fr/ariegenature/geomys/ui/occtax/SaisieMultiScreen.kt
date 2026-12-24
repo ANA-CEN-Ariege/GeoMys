@@ -149,6 +149,7 @@ import org.maplibre.compose.layers.FillLayer
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.map.MapState
 import org.maplibre.compose.map.rememberMapState
+import org.maplibre.compose.overlay.MapOverlayScope
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.util.DpPadding
@@ -568,6 +569,7 @@ private fun CarteMulti(vm: SaisieMultiViewModel, ouverture: OuvertureCarte): Map
             )
         }
         // Sommets de la géométrie en cours : le glisser la redessine en direct.
+        if (vm.pointAuCentre) PointAuCentre(etat) { p -> vm.toucherCarte(p) }
         if (vm.modePositionnement) {
             vm.sommets.forEachIndexed { i, sommet ->
                 SommetDeplacable(etat, sommet, onDeplacement = { p -> vm.deplacerSommet(i, p) }, onFin = { p -> vm.deplacerSommet(i, p) })
@@ -576,6 +578,15 @@ private fun CarteMulti(vm: SaisieMultiViewModel, ouverture: OuvertureCarte): Map
         if (ios) position?.let { PointPosition(LatLon(it.latitude, it.longitude)) }
     }
     return etat
+}
+
+/** Le marqueur du point que rien n'a encore posé, au centre de la carte, qu'il suit : c'est là que la
+ *  validation le prendrait. Glissé, il est posé où on le lâche ([onPoser]). À part : il se redessine à
+ *  chaque mouvement de la carte. */
+@Composable
+private fun MapOverlayScope.PointAuCentre(etat: MapState, onPoser: (LatLon) -> Unit) {
+    val centre = etat.cameraPosition.center
+    SommetDeplacable(etat, LatLon(centre.latitude, centre.longitude), onDeplacement = {}, onFin = onPoser)
 }
 
 /** La boussole, dont l'aiguille montre le nord de la carte. À part : elle se redessine à chaque
