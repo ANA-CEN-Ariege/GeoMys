@@ -24,6 +24,7 @@ package fr.ariegenature.geomys.occtax
 
 import fr.ariegenature.geomys.ServicesDeTest
 import fr.ariegenature.geomys.model.Denombrement
+import fr.ariegenature.geomys.model.GeoNatureObservateur
 import fr.ariegenature.geomys.model.Observation
 import fr.ariegenature.geomys.model.Taxon
 import kotlin.test.AfterTest
@@ -351,5 +352,33 @@ class ReleveEnCoursTest {
         assertTrue(session.observations.value.all { it.heureDebutReleve == null && it.heureFinReleve == null })
         val repris = ReleveEnCours(session, config, OuvertureReleve(releveId = releve.releveId), null) { le(24, 16, 0) }
         assertNull(repris.heureDebut)
+    }
+
+    // ── Les observateurs par défaut (ticket n° 3) ──
+
+    @Test
+    fun un_nouveau_releve_fixe_les_observateurs_par_defaut_a_sa_creation() = runTest {
+        config.definirObservateursDefaut(listOf(GeoNatureObservateur(3, "MARTIN Alice"), GeoNatureObservateur(8, "DUPONT Paul")))
+        val session = session()
+        val releve = ReleveEnCours(session, config, OuvertureReleve(geometrie = polygone), null)
+        // L'équipe du lendemain, réglée avant l'envoi, n'est pas celle de ce relevé.
+        config.definirObservateursDefaut(listOf(GeoNatureObservateur(12, "DURAND Anne")))
+        releve.ajouter(Taxon.OISEAU, "Merle noir", 4117)
+        val obs = session.observations.value.single()
+        assertEquals(listOf(3, 8), obs.observateursReleveIds)
+        assertEquals(listOf("MARTIN Alice", "DUPONT Paul"), obs.observateursReleveNoms)
+        assertNull(obs.observateursReleveTxt, "le serveur les veut dans sa liste")
+        // Ceux des détails communs l'emportent.
+        session.definirDetailsCommuns(details(heure = null, date = 1L).copy(idsObservateurs = listOf(5), nomsObservateurs = listOf("Bob")))
+        assertEquals(listOf(5), ReleveEnCours(session, config, OuvertureReleve(geometrie = polygone), null).idsObservateurs)
+    }
+
+    @Test
+    fun les_observateurs_en_texte_libre_sont_fixes_de_meme() = runTest {
+        config.occtaxObservateursEnTexte = true
+        config.definirObservateursDefaut(listOf(GeoNatureObservateur(3, "MARTIN Alice"), GeoNatureObservateur(8, "DUPONT Paul")))
+        val session = session()
+        ReleveEnCours(session, config, OuvertureReleve(geometrie = polygone), null).ajouter(Taxon.OISEAU, "Merle noir", 4117)
+        assertEquals("MARTIN Alice, DUPONT Paul", session.observations.value.single().observateursReleveTxt)
     }
 }

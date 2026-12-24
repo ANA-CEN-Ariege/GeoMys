@@ -23,6 +23,7 @@
 package fr.ariegenature.geomys.store
 
 import com.russhwolf.settings.MapSettings
+import fr.ariegenature.geomys.model.GeoNatureObservateur
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -150,6 +151,8 @@ class GeoNatureConfigTest {
         assertFalse(c.observateurParDefautValide, "observateur fantôme")
         c.observateurDefautId = "3"
         assertTrue(c.observateurParDefautValide, "l'utilisateur connecté, même hors de la liste")
+        c.definirObservateursDefaut(listOf(GeoNatureObservateur(3, "DUPONT Alice"), GeoNatureObservateur(42, "Fantôme")))
+        assertFalse(c.observateurParDefautValide, "un seul fantôme suffit")
     }
 
     @Test
@@ -180,12 +183,19 @@ class GeoNatureConfigTest {
             idRoleUtilisateur = 3
             nomUtilisateur = "DUPONT Alice"
         }
-        assertEquals(3, c.idObservateurParDefaut)
-        assertEquals("DUPONT Alice", c.nomObservateurParDefaut)
+        assertEquals(listOf(GeoNatureObservateur(3, "DUPONT Alice")), c.observateursParDefaut)
+        assertEquals("DUPONT Alice", c.texteObservateursParDefaut)
         c.observateurDefautId = "8"
         c.observateurDefautNom = "MARTIN Paul"
-        assertEquals(8, c.idObservateurParDefaut)
-        assertEquals("MARTIN Paul", c.nomObservateurParDefaut)
+        assertEquals(listOf(GeoNatureObservateur(8, "MARTIN Paul")), c.observateursParDefaut, "le réglage d'une version à un seul observateur")
+        // Plusieurs (ticket n° 3), dans leur ordre ; aucun : l'utilisateur connecté.
+        val equipe = listOf(GeoNatureObservateur(8, "MARTIN Paul"), GeoNatureObservateur(3, "DUPONT Alice"), GeoNatureObservateur(12, "DURAND Anne"))
+        c.definirObservateursDefaut(equipe)
+        assertEquals(equipe, c.observateursParDefaut)
+        assertEquals("MARTIN Paul, DUPONT Alice, DURAND Anne", c.texteObservateursParDefaut)
+        c.definirObservateursDefaut(emptyList())
+        assertEquals(emptyList(), c.observateursDefautChoisis)
+        assertEquals(listOf(3), c.observateursParDefaut.map { it.idRole })
     }
 
     @Test

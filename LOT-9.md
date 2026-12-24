@@ -1430,3 +1430,16 @@ Ticket n° 6 : l'heure d'un relevé n'était enregistrée que si on la tapait, s
 - La saisie enregistrée ne dit pas si l'heure est automatique ou choisie : une heure est tenue pour automatique si début et fin sont égaux à l'heure de la date du relevé ou de l'observation (`heuresAuto`).
 - **Tests** : `ReleveEnCoursTest`, `SaisieMonoTest`, `DetailsReleveFormulaireTest`, `ChampsDuServeurOcctaxTest`. Suites passées : `core` (1 295) et `ui` (203).
 - **Essayé sur un Galaxy S22 (Android 16, debug, 24 décembre)**, sur un serveur qui montre les heures : heure du moment à côté de la date sur un nouveau relevé et dans les détails d'une série mono-taxon ; date et heure de fin sous le « + » ; heure choisie dans l'horloge, puis effacée ; date changée, l'heure s'en va, puis une autre est choisie. Rien n'a été enregistré ni envoyé. Pas compilé ni essayé pour iPhone.
+
+## 100. Paramètres : plusieurs observateurs par défaut (24 décembre)
+
+Ticket n° 3 : les Paramètres ne gardaient qu'un observateur par défaut ; une équipe devait se ressaisir dans les détails. Pas encore publié.
+
+- **Paramètres** : « Observateurs par défaut » se remplit comme les observateurs de « Détails du relevé » : une liste qui se filtre au clavier en ajoute, « ✕ » en retire. Au départ, l'utilisateur connecté ; il se retire aussi, si un autre est choisi, et revient quand le dernier est retiré. Le réglage d'une version précédente est repris tel quel (`observateursDefautAutres` garde les suivants à part).
+- **OccTax** : un nouveau relevé, et chaque « + » du mono-taxon, reprend tous les observateurs par défaut. **Ils sont fixés à la création** : avant, un relevé dont « Détails » n'avait pas été ouvert ne les prenait qu'à l'envoi, et serait parti avec l'équipe réglée ce jour-là. Observateurs en texte libre : leurs noms, séparés par des virgules.
+- **Monitoring** : le champ `observers` d'un formulaire prend ceux que propose le protocole, le premier s'il n'en accepte qu'un ; aucun, l'utilisateur connecté, comme avant.
+- **OccHab** : la première station prend le premier observateur par défaut que propose la liste d'OccHab, dont le formulaire n'en accepte qu'un. Le web n'en met aucun. Les stations suivantes reprennent toujours la précédente.
+- **Saisie simplifiée** : inchangée, seul l'utilisateur connecté est proposé (demande du 16 novembre) ; ceux qui ont été choisis en mode pro restent.
+- Le déterminateur reste l'utilisateur connecté.
+- **Tests** : `GeoNatureConfigTest`, `ReglesSelectionOcctaxTest`, `ReleveEnCoursTest`, `SaisieMonoTest`, `NouvelleVisiteTest`, `FormulairesOccHabTest`, `SelectionsObligatoiresTest`, `JeuxPersonnelsTest`. Suites passées : `core` (1 300) et `ui` (203).
+- **Essayé sur un Galaxy S22 (Android 16, debug, 24 décembre)** : un second observateur ajouté dans les Paramètres, puis retiré ; les deux repris dans les détails d'un nouveau relevé et dans une visite de Chronoventaire ; l'observateur d'une première station OccHab rempli (son nom n'a pas été relevé). Rien n'a été enregistré ni envoyé pendant ces essais. Pas compilé ni essayé pour iPhone.

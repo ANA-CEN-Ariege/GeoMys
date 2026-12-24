@@ -202,7 +202,7 @@ internal fun LigneListeAndroid(texte: String, onClick: () -> Unit) {
 /** Le sélecteur multiple d'observateurs (`construireSelecteurMultiObservateurs`) des détails d'un
  *  relevé OccTax : un champ de recherche, d'invite [invite], qui AJOUTE à la liste affichée dessous,
  *  chaque entrée retirable par « ✕ ». Sans [proposes] (cache non chargé), les observateurs [choisis]
- *  restent affichés, retirables, sans champ d'ajout — « — » si rien. */
+ *  restent affichés, retirables, sans champ d'ajout — « — » si rien. [retirables] faux : sans « ✕ ». */
 @Composable
 internal fun ObservateursAndroid(
     invite: String,
@@ -211,6 +211,7 @@ internal fun ObservateursAndroid(
     onAjouter: (Int) -> Unit,
     onRetirer: (Int) -> Unit,
     figes: Boolean = false,
+    retirables: Boolean = true,
 ) {
     if (figes) {
         // Saisie simplifiée : les noms seuls, sans liste pour en ajouter ni croix pour en retirer.
@@ -225,8 +226,8 @@ internal fun ObservateursAndroid(
     val erreur = MaterialTheme.colorScheme.error
     choisis.forEach { (id, nom) ->
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(nom, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Text(
+            Text(nom, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(vertical = 4.dp))
+            if (retirables) Text(
                 "✕",
                 fontSize = 16.sp,
                 color = erreur,
@@ -378,6 +379,7 @@ internal fun LignesObservateursIos(
     onAjouter: (Int) -> Unit,
     onRetirer: (Int) -> Unit,
     figes: Boolean = false,
+    retirables: Boolean = true,
 ) {
     if (proposes.isEmpty() && choisis.isEmpty()) LigneTexteSeulIos("—", couleur = CouleursGeoMys.blanc70)
     choisis.forEachIndexed { i, (id, nom) ->
@@ -386,7 +388,7 @@ internal fun LignesObservateursIos(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(nom, fontSize = 17.sp, color = Color.White, modifier = Modifier.weight(1f))
                 // Saisie simplifiée ([figes]) : ni croix, ni liste pour en ajouter.
-                if (!figes) {
+                if (!figes && retirables) {
                     Box(Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { onRetirer(id) }) {
                         SymboleSf("xmark", 13f, listOf(CouleursGeoMys.rougePastille), graisse = GraisseSymbole.DEMI_GRASSE, description = "Retirer $nom")
                     }

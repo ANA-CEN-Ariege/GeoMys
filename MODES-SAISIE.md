@@ -42,7 +42,7 @@ Ce sont les détails d'un relevé (bouton « Détails ») et les détails commun
 
 | | Mode pro | Mode simplifié |
 |---|---|---|
-| Observateurs | Liste pour en ajouter, croix pour en retirer | Montrés sans pouvoir en ajouter ni en retirer : l'observateur par défaut des Paramètres |
+| Observateurs | Liste pour en ajouter, croix pour en retirer | Montrés sans pouvoir en ajouter ni en retirer : les observateurs par défaut des Paramètres |
 | Habitat | Recherche d'un habitat, si le serveur montre le champ | Absent ; un habitat déjà porté par le relevé est gardé |
 | Jeu de données | Tous ceux où l'utilisateur peut saisir. Pas de croix pour vider le choix : il se change en touchant le champ (depuis le 20 novembre 2026) | Seulement ses jeux de données personnels, s'il en a ; sinon tous. Pas de croix non plus |
 | Autres champs (dates, heures, commentaire, etc.) | Oui | Oui, identiques |
@@ -128,7 +128,7 @@ Chargés dans les deux modes : jeux de données, listes, observateurs, champs ad
 
 | Jeu de données par défaut | Tous ceux où l'utilisateur peut saisir, aucun choisi d'office | Seulement ses jeux personnels, s'il en a ; un jeu personnel unique est choisi d'office si rien ne l'est |
 | Liste de taxons par défaut | Toutes les listes du serveur, aucune choisie d'office | Seulement la liste de la saisie d'OccTax (« Saisie Occtax »), choisie d'office si rien ne l'est ; introuvable, toutes |
-| Observateur par défaut | Tous les observateurs du serveur | Seulement l'utilisateur connecté |
+| Observateurs par défaut | Tous les observateurs du serveur, un ou plusieurs | Seulement l'utilisateur connecté |
 
 La liste de la saisie d'OccTax est celle de la configuration du module sur le serveur (`OCCTAX.id_taxon_list`), sinon la liste nommée « Saisie Occtax ». Dans les deux modes, un jeu de données qui impose sa liste l'emporte.
 
@@ -138,7 +138,7 @@ Le reste des Paramètres (connexion, liste des serveurs) est identique.
 
 - **Pro vers simplifié.** Rien n'est effacé : les caches des Suivis et d'OccHab restent sur le téléphone, et les visites ou stations en attente restent accessibles par le menu.
 - **Simplifié vers pro.** Si les données ont été chargées en mode simplifié, Monitoring et OccHab restent masqués à l'accueil, et le bandeau des Paramètres invite à recharger : « Données chargées pour la saisie simplifiée : rechargez-les pour retrouver Monitoring et OccHab. La saisie multi-taxons reste utilisable d'ici là. » Un rechargement en mode pro les rend.
-- **Jeu de données, liste de taxons et observateur par défaut.** Ceux qui sont choisis le restent d'un mode à l'autre, même hors de ce que le mode simplifié propose : seuls les menus changent.
+- **Jeu de données, liste de taxons et observateurs par défaut.** Ceux qui sont choisis le restent d'un mode à l'autre, même hors de ce que le mode simplifié propose : seuls les menus changent.
 - **Saisies faites dans un mode, rouvertes dans l'autre.** Elles s'ouvrent sans perte : le mode simplifié ne modifie que les champs qu'il montre.
 
 ## Ce qui ne dépend pas du mode

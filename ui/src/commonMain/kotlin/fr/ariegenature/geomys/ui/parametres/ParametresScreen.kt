@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.ariegenature.geomys.occtax.DetailsReleveFormulaire
 import fr.ariegenature.geomys.store.ReglesSelectionOcctax
 import fr.ariegenature.geomys.ui.composants.BalayageRetourIosDesactive
 import fr.ariegenature.geomys.ui.composants.BandeauAvertissement
@@ -72,8 +73,11 @@ import fr.ariegenature.geomys.ui.composants.DialogueConfirmation
 import fr.ariegenature.geomys.ui.composants.DialogueListe
 import fr.ariegenature.geomys.ui.composants.DialogueProgression
 import fr.ariegenature.geomys.ui.composants.IndicateurActivite
+import fr.ariegenature.geomys.ui.composants.LignesObservateursIos
 import fr.ariegenature.geomys.ui.composants.LocalToasts
+import fr.ariegenature.geomys.ui.composants.ObservateursAndroid
 import fr.ariegenature.geomys.ui.composants.RetourSysteme
+import fr.ariegenature.geomys.ui.composants.SectionIos
 import fr.ariegenature.geomys.ui.composants.SymboleSf
 import fr.ariegenature.geomys.ui.composants.TypeChamp
 import fr.ariegenature.geomys.ui.composants.barreChampObligatoire
@@ -352,7 +356,7 @@ private fun LigneCompteur(libelle: String, valeur: Int?) {
 // ─── Boîte 3 : sélections par défaut ───
 
 /** Les trois sélections par défaut, obligatoires : jeu de données et liste sans valeur au départ,
- *  à choisir, observateur = l'utilisateur connecté. Vides, elles portent la barre rouge. */
+ *  à choisir, observateurs = l'utilisateur connecté. Vides, elles portent la barre rouge. */
 @Composable
 private fun ColumnScope.SectionSelections(vm: ParametresViewModel) {
     val ios = estIos
@@ -420,14 +424,30 @@ private fun ColumnScope.SectionSelections(vm: ParametresViewModel) {
             modifier = Modifier.fillMaxWidth().margesAndroid(haut = 6.dp),
         )
     }
-    // Observateur par défaut : l'utilisateur connecté, sauf autre choix.
+    // Observateurs par défaut : l'utilisateur connecté, à compléter ou remplacer comme dans « Détails ».
     if (vm.observateurs.isNotEmpty() || !ios) {
-        ChampSelectionOuTitre(visible = vm.observateurs.isNotEmpty(), titre = "Observateur par défaut", margeHaut = 20) {
-            ChampSelection(
-                "Observateur par défaut", "Rechercher un observateur", vm.observateurs, { it.nomComplet },
-                vm.observateurChoisi, vm::choisirObservateur, margeHautAndroid = 20.dp, viderAuToucher = true,
-                barre = vm.observateurManquant,
-            )
+        val titre = "Observateurs par défaut"
+        ChampSelectionOuTitre(visible = vm.observateurs.isNotEmpty(), titre = titre, margeHaut = 20) {
+            val proposes = vm.observateurs.map { it.idRole to it.nomComplet }
+            val choisis = vm.observateursChoisis.map { it.idRole to it.nomComplet }
+            if (ios) {
+                ChampAvecLibelleIos(titre) {
+                    SectionIos(null, barre = vm.observateurManquant) {
+                        LignesObservateursIos(
+                            DetailsReleveFormulaire.INVITE_OBSERVATEURS, proposes, choisis, vm::ajouterObservateur, vm::retirerObservateur,
+                            figes = vm.observateursFiges, retirables = vm.observateursRetirables,
+                        )
+                    }
+                }
+            } else {
+                Text(titre, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+                Column(Modifier.fillMaxWidth().barreChampObligatoire(vm.observateurManquant)) {
+                    ObservateursAndroid(
+                        DetailsReleveFormulaire.INVITE_OBSERVATEURS, proposes, choisis, vm::ajouterObservateur, vm::retirerObservateur,
+                        figes = vm.observateursFiges, retirables = vm.observateursRetirables,
+                    )
+                }
+            }
         }
     }
 }

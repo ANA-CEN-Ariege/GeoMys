@@ -234,17 +234,17 @@ object DetailsReleveFormulaire {
     fun defsReleve(config: GeoNatureConfig): List<AdditionalFieldDef> =
         ChampsAdditionnels.fromJson(config.additionalFieldsOcctaxJson).filter { it.appliqueA(AdditionalFieldsObject.RELEVE) }
 
-    /** Observateurs de départ : ceux portés, sinon l'observateur par défaut des Paramètres, qui est
-     *  au départ l'utilisateur connecté, comme le web (`[currentUser]`). */
+    /** Observateurs de départ : ceux portés, sinon les observateurs par défaut des Paramètres, au départ
+     *  l'utilisateur connecté, comme le web (`[currentUser]`). */
     fun idsObservateursDepart(ids: List<Int>, config: GeoNatureConfig): List<Int> =
-        ids.ifEmpty { listOfNotNull(config.idObservateurParDefaut) }
+        ids.ifEmpty { config.observateursParDefaut.map { it.idRole } }
 
     fun nomsObservateursDepart(noms: List<String>, config: GeoNatureConfig): List<String> =
-        noms.ifEmpty { listOfNotNull(config.nomObservateurParDefaut.takeIf { it.isNotBlank() }) }
+        noms.ifEmpty { config.nomsObservateursParDefaut }
 
-    /** Le texte des observateurs de départ (`observers_txt`) : le nom complet de l'observateur par
+    /** Le texte des observateurs de départ (`observers_txt`) : les noms complets des observateurs par
      *  défaut, au départ l'utilisateur connecté, comme le web. */
-    fun observateursTexteDepart(config: GeoNatureConfig): String = config.nomObservateurParDefaut
+    fun observateursTexteDepart(config: GeoNatureConfig): String = config.texteObservateursParDefaut
 
     /** Les détails d'un relevé en cours (bouton « Détails »). */
     fun pourReleve(releve: ReleveEnCours, config: GeoNatureConfig, simplifie: Boolean = false): DonneesDetailsReleve = DonneesDetailsReleve(

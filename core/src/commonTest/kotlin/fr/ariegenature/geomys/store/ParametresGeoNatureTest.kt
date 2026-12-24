@@ -179,8 +179,8 @@ class ParametresGeoNatureTest {
         assertEquals(ChangementConnexion.IDENTITE, services.enregistrerConnexion("https://exemple.test", "v", "p"))
         verifierUtilisateurOublie()
         // Le relevé suivant n'est plus au nom de l'ancien compte : à l'identifiant, en attendant mieux.
-        assertNull(config.idObservateurParDefaut)
-        assertEquals("v", config.nomObservateurParDefaut)
+        assertEquals(emptyList(), config.observateursParDefaut)
+        assertEquals("v", config.texteObservateursParDefaut)
         assertEquals(41, detailsSessionParDefaut(config).idNomTypeSol, "le défaut du serveur")
     }
 

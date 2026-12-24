@@ -26,6 +26,7 @@ import fr.ariegenature.geomys.ServicesDeTest
 import fr.ariegenature.geomys.model.AdditionalFieldDef
 import fr.ariegenature.geomys.model.AdditionalFieldsObject
 import fr.ariegenature.geomys.model.Denombrement
+import fr.ariegenature.geomys.model.GeoNatureObservateur
 import fr.ariegenature.geomys.model.Observation
 import fr.ariegenature.geomys.model.Taxon
 import fr.ariegenature.geomys.model.WidgetType
@@ -380,5 +381,16 @@ class SaisieMonoTest {
         val passee = SaisieMono(session, config, Taxon.OISEAU) { le(24, 15, 30) }
         passee.reprendreDetails(auto.copy(dateDebutReleve = le(3, 14, 5), heureDebutReleve = null, heureFinReleve = null))
         assertNull(passee.enregistrer(42.9, 1.6).heureDebutReleve)
+    }
+
+    @Test
+    fun chaque_plus_porte_les_observateurs_par_defaut_du_moment() = runTest {
+        config.definirObservateursDefaut(listOf(GeoNatureObservateur(3, "MARTIN Alice"), GeoNatureObservateur(8, "DUPONT Paul")))
+        val mono = SaisieMono(session(), config, Taxon.OISEAU)
+        val obs = mono.enregistrer(42.9, 1.6)
+        assertEquals(listOf(3, 8), obs.observateursReleveIds)
+        assertEquals(listOf("MARTIN Alice", "DUPONT Paul"), obs.observateursReleveNoms)
+        mono.appliquerDetails(details(heure = null, date = 1L, modifiee = false).copy(idsObservateurs = listOf(8), nomsObservateurs = listOf("DUPONT Paul")))
+        assertEquals(listOf(8), mono.enregistrer(42.9, 1.6).observateursReleveIds)
     }
 }

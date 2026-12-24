@@ -341,6 +341,11 @@ class ReleveEnCours(
                 champsExtra = dc.champsExtra
                 if (additionnelsReleve.isEmpty()) additionnelsReleve = dc.additionnels
             }
+            // Les observateurs par défaut, fixés à la création (ticket n° 3) : résolus à l'envoi seulement,
+            // ils seraient ceux des Paramètres ce jour-là, pas ceux de la sortie.
+            idsObservateurs = DetailsReleveFormulaire.idsObservateursDepart(idsObservateurs, config)
+            nomsObservateurs = DetailsReleveFormulaire.nomsObservateursDepart(nomsObservateurs, config)
+            if (config.occtaxObservateursEnTexte && observateursTexte == null) observateursTexte = DetailsReleveFormulaire.observateursTexteDepart(config)
             // Ni date choisie ni heure commune : l'heure de la création, au début et à la fin comme le
             // web (une heure de début y exige celle de fin). La date est fixée avec elle : un relevé ouvert
             // à 23 h 50, sa première espèce ajoutée après minuit, serait parti à la date du lendemain.

@@ -144,6 +144,22 @@ class NouvelleVisiteTest {
         assertEquals("MARTIN Alice", observateurs.values.single { it.value == "42" }.label, "le menu le montre")
     }
 
+    /** Les observateurs par défaut des Paramètres (ticket n° 3) : ceux que propose le protocole. */
+    @Test
+    fun les_observateurs_par_defaut_des_parametres_sont_poses() = runTest {
+        val champs = construireFormulaire(visite).fields
+        val trois = listOf(OptionDatalist("7", "MARTIN Alice"), OptionDatalist("8", "DUPONT Paul"))
+        val url = visite.properties.getValue("observers").apiUrl
+        suspend fun poses(connecte: Int, vararg defauts: Int) =
+            NouvelleVisite.enrichirAvecOptions(champs, visite, null, connecte, "Connecté", defauts.toList()) { p -> if (p.apiUrl == url) trois else options[p.apiUrl] }
+                .first.single { it.code == "observers" }.value
+        assertEquals(listOf("8", "7"), poses(7, 8, 7), "dans leur ordre")
+        assertEquals(listOf("8"), poses(7, 8), "sans l'utilisateur connecté, s'il a été retiré")
+        assertEquals(listOf("8"), poses(7, 99, 8), "hors du protocole : ignoré")
+        assertEquals(listOf("7"), poses(7, 99), "aucun proposé : l'utilisateur connecté")
+        assertEquals(listOf("42", "8"), poses(42, 42, 8), "l'utilisateur connecté, même hors de la liste")
+    }
+
     @Test
     fun une_propriete_masquee_requise_sans_valeur_bloque_comme_sur_le_web() {
         val schema = visite.copy(

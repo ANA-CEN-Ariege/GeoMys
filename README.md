@@ -121,7 +121,7 @@ Six fonds en ligne, au choix par le bouton « Changer fond » : **OpenStreetMap*
 | Identifiant / Mot de passe | Identifiants GeoNature ; le mot de passe est chiffré dans le Keystore d'Android, ou gardé dans le trousseau d'iOS |
 | Jeu de données | Choisi dans la liste des jeux proposés (mode simplifié : les jeux personnels de l'utilisateur, s'il en a) |
 | Listes | Liste de taxons par défaut (mode simplifié : la liste de la saisie d'OccTax) |
-| Observateur par défaut | L'utilisateur connecté par défaut (mode simplifié : lui seul) |
+| Observateurs par défaut | L'utilisateur connecté au départ ; d'autres s'ajoutent, chacun se retire (mode simplifié : lui seul est proposé) |
 
 Le bouton **Tester la connexion** vérifie les identifiants, affiche la version de l'instance (« Serveur GeoNature v… ») et révèle la section de chargement ; il ne télécharge rien. Le bouton **Charger les données** (« Recharger les données » une fois le cache rempli) télécharge les caches décrits plus haut : tout en mode pro, ce qui sert à la saisie multi-taxons en mode simplifié. Un appui long force le rechargement complet des taxons.
 

@@ -30,7 +30,7 @@ import fr.ariegenature.geomys.model.GeoNatureObservateur
 /** Les listes proposées pour un jeu de données, et si ce jeu de données impose la sienne. */
 data class ListesProposees(val listes: List<GeoNatureListe>, val imposee: Boolean)
 
-/** Les sélections par défaut des Paramètres (jeu de données, liste de taxons, observateur) : ce
+/** Les sélections par défaut des Paramètres (jeu de données, liste de taxons, observateurs) : ce
  *  qu'ils PROPOSENT et ce qui reste SÉLECTIONNÉ après une synchro ou un « Vider le cache ». Elles
  *  sont obligatoires, sans valeur d'office : le jeu et la liste sont à choisir, l'observateur est
  *  l'utilisateur connecté. Une sélection absente de ce qui est proposé est un fantôme, que l'écran
@@ -122,17 +122,14 @@ object ReglesSelectionOcctax {
     fun observateursSimplifies(proposes: List<GeoNatureObservateur>, idRoleConnecte: Int): List<GeoNatureObservateur> =
         proposes.filter { it.idRole == idRoleConnecte }.ifEmpty { proposes }
 
-    /** Observateur à montrer sélectionné : celui de [idStocke] s'il est encore proposé, sinon
+    /** Observateurs à montrer choisis : ceux de [choisis] encore proposés, dans leur ordre, sinon
      *  l'utilisateur CONNECTÉ ([idRoleConnecte]), y compris après un « Vider le cache » : le défaut
      *  retombe toujours sur celui qui saisit. Sinon aucun. */
-    fun observateurChoisi(
-        idStocke: String,
+    fun observateursChoisis(
+        choisis: List<GeoNatureObservateur>,
         proposes: List<GeoNatureObservateur>,
         idRoleConnecte: Int,
-    ): GeoNatureObservateur? {
-        val id = idStocke.toIntOrNull()
-        proposes.firstOrNull { it.idRole == id }?.let { return it }
-        val idRole = idRoleConnecte.takeIf { it > 0 } ?: return null
-        return proposes.firstOrNull { it.idRole == idRole }
-    }
+    ): List<GeoNatureObservateur> =
+        choisis.mapNotNull { c -> proposes.firstOrNull { it.idRole == c.idRole } }
+            .ifEmpty { proposes.filter { idRoleConnecte > 0 && it.idRole == idRoleConnecte } }
 }

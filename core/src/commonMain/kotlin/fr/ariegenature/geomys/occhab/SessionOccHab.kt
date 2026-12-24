@@ -72,7 +72,9 @@ data class OccHabDetailsSession(
     fun versJson(): String = JSON_STOCKAGE.encodeToString(serializer(), this)
 }
 
-/** Détails de session par défaut, ceux du formulaire web : aucun observateur ni jeu de données, la
+/** Détails de session par défaut, ceux du formulaire web, sans jeu de données, avec l'observateur par
+ *  défaut des Paramètres (ticket n° 3 ; le web n'en met aucun) : le premier que propose la liste d'OccHab,
+ *  dont le formulaire n'en prend qu'un, ou tous leurs noms si le serveur les veut en texte libre. La
  *  date du JOUR dans les dates affichées (sans heure — le serveur OccHab attend des dates
  *  yyyy-MM-dd ; une date masquée reste vide), nomenclatures par défaut OccHab. */
 fun detailsSessionParDefaut(config: GeoNatureConfig, aujourdhui: Long = debutDuJour()): OccHabDetailsSession {
@@ -94,8 +96,15 @@ fun detailsSessionParDefaut(config: GeoNatureConfig, aujourdhui: Long = debutDuJ
                 nomDataset = precedent.nomDataset.takeIf { jddPropose },
             )
         }
+    val enTexte = config.occhabObservateursEnTexte
+    val observateur = DetailsStation.observateurs(config).takeIf { !enTexte }?.let { proposes ->
+        config.observateursParDefaut.firstNotNullOfOrNull { o -> proposes.firstOrNull { it.first == o.idRole } }
+    }
     return OccHabDetailsSession(
         idDataset = null,
+        observateursIds = listOfNotNull(observateur?.first),
+        observateursNoms = listOfNotNull(observateur?.second),
+        observateursTxt = config.texteObservateursParDefaut.takeIf { enTexte && it.isNotBlank() },
         dateMin = dateMin,
         dateMax = dateMax,
         idNomCalculSurface = config.occhabDefautNomenclature("METHOD_CALCUL_SURFACE"),

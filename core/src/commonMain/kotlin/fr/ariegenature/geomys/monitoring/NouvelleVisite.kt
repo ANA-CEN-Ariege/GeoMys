@@ -103,6 +103,9 @@ interface SourcesFormulaire {
     /** Son nom complet (« NOM Prénom »), celui que le web montre dans les observateurs. */
     val nomUtilisateur: String get() = ""
 
+    /** Les observateurs par défaut des Paramètres (id_role) ; vide, l'utilisateur connecté. */
+    val observateursParDefaut: List<Int> get() = emptyList()
+
     suspend fun schema(moduleCode: String): Map<String, MonitoringSchemaObjet>?
 
     /** Les options d'un champ `datalist`, null si elles n'ont pu être chargées. */
@@ -114,6 +117,7 @@ fun ServicesGeoNature.sourcesFormulaire(): SourcesFormulaire = object : SourcesF
     override val urlServeur: String get() = config.urlServeur
     override val idRoleUtilisateur: Int get() = config.idRoleUtilisateur
     override val nomUtilisateur: String get() = config.nomUtilisateur.ifEmpty { config.login }
+    override val observateursParDefaut: List<Int> get() = config.observateursDefautChoisis.map { it.idRole }
 
     override suspend fun schema(moduleCode: String) = monitoring.lireSchemaProtocole(moduleCode)
 
@@ -438,7 +442,7 @@ object NouvelleVisite {
             return PreparationFormulaire.Impossible(listOf("⚠ Aucun widget supporté.\nWidgets reçus : $widgets"))
         }
         val avertissements = mutableListOf<String>()
-        val (enrichis, echecs) = enrichirAvecOptions(champs, visitSchema, valeursPreremplies, sources.idRoleUtilisateur, sources.nomUtilisateur, sources::options)
+        val (enrichis, echecs) = enrichirAvecOptions(champs, visitSchema, valeursPreremplies, sources.idRoleUtilisateur, sources.nomUtilisateur, sources.observateursParDefaut, sources::options)
         if (echecs.isNotEmpty()) avertissements += "⚠ Datalists non chargées : ${echecs.joinToString(", ")}"
         if (construction.ignores.isNotEmpty()) {
             val recap = construction.ignores.joinToString(", ") { "${it.first} (${it.second})" }
@@ -498,8 +502,8 @@ object NouvelleVisite {
      *   affiché) ;
      * - le `default` d'une datalist, s'il désigne une option par sa clé de valeur ;
      * - la date du jour dans les dates de visite ;
-     * - l'utilisateur connecté ([idRole]) dans le champ `observers` affiché, s'il est parmi les
-     *   options.
+     * - dans le champ `observers` affiché, les observateurs par défaut des Paramètres
+     *   ([observateursDefaut]) que propose le protocole, sinon l'utilisateur connecté ([idRole]).
      * Hors ligne, une saisie rouverte dont les options n'ont pu être chargées garde sa valeur
      * ([valeursPreremplies]) en option brute : « Enregistrer les modifications » ne l'efface pas.
      * Rend aussi les champs dont les options n'ont pu être chargées.
@@ -510,6 +514,7 @@ object NouvelleVisite {
         valeursPreremplies: Map<String, Any?>?,
         idRole: Int?,
         nomUtilisateur: String = "",
+        observateursDefaut: List<Int> = emptyList(),
         chargerOptions: suspend (MonitoringPropertySchema) -> List<OptionDatalist>?,
     ): Pair<List<EditableField>, List<String>> = coroutineScope {
         val nouveaux = fields.toMutableList()
@@ -593,17 +598,24 @@ object NouvelleVisite {
                 nouveaux[idx] = f.copy(value = DateHeureDefaut.dateDuJour())
             }
         }
-        // L'utilisateur connecté dans le champ `observers`, s'il est affiché et de widget `observers`,
-        // comme le web : même hors de la liste, que le menu montre alors avec lui.
-        idRole?.takeIf { it > 0 }?.let { id ->
-            val idStr = id.toString()
-            val idx = nouveaux.indexOfFirst { it.code == "observers" }.takeIf { it >= 0 } ?: return@let
-            val f = nouveaux[idx]
+        // Les observateurs par défaut des Paramètres dans le champ `observers`, s'il est affiché et de
+        // widget `observers` (ticket n° 3) : ceux de la liste du protocole, et l'utilisateur connecté même
+        // hors d'elle, que le menu montre alors avec lui, comme le web. Aucun : l'utilisateur connecté.
+        // Un champ à un seul choix prend le premier.
+        val connecte = idRole?.takeIf { it > 0 }
+        val idx = nouveaux.indexOfFirst { it.code == "observers" }
+        nouveaux.getOrNull(idx)?.let { f ->
             val prop = visitSchema.properties[f.code] ?: return@let
-            if (!prop.typeWidget.equals("observers", ignoreCase = true) || prop.hiddenBool) return@let
-            if (f.value != null) return@let
-            val valeurs = if (f.values.any { it.value == idStr }) f.values else f.values + PropertyValue(idStr, nomUtilisateur.ifEmpty { idStr }, brut = id)
-            nouveaux[idx] = f.copy(values = valeurs).avec(idStr)
+            if (!prop.typeWidget.equals("observers", ignoreCase = true) || prop.hiddenBool || f.value != null) return@let
+            val poses = observateursDefaut.filter { o -> o == connecte || f.values.any { it.value == o.toString() } }
+                .ifEmpty { listOfNotNull(connecte) }
+                .let { if (f.viewType == ViewType.SELECT_MULTIPLE) it else it.take(1) }
+                .map { it.toString() }
+            if (poses.isEmpty()) return@let
+            val idConnecte = connecte?.toString()
+            val valeurs = if (idConnecte !in poses || f.values.any { it.value == idConnecte }) f.values
+            else f.values + PropertyValue(idConnecte!!, nomUtilisateur.ifEmpty { idConnecte }, brut = connecte)
+            nouveaux[idx] = f.copy(values = valeurs, value = if (f.viewType == ViewType.SELECT_MULTIPLE) poses else poses.single())
         }
         nouveaux to echecs
     }

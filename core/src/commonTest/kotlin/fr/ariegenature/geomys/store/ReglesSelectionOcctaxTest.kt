@@ -110,10 +110,13 @@ class ReglesSelectionOcctaxTest {
     fun l_utilisateur_connecte_est_propose_et_choisi_par_defaut() {
         val proposes = ReglesSelectionOcctax.observateursProposes(listOf(paul), 3, "DUPONT Alice")
         assertEquals(listOf(paul, alice), proposes, "ajouté s'il manque à la liste, comme le web")
-        assertEquals(alice, ReglesSelectionOcctax.observateurChoisi("", proposes, 3))
-        assertEquals(paul, ReglesSelectionOcctax.observateurChoisi("8", proposes, 3))
-        assertEquals(alice, ReglesSelectionOcctax.observateurChoisi("99", proposes, 3), "fantôme : retour à l'utilisateur connecté")
+        assertEquals(listOf(alice), ReglesSelectionOcctax.observateursChoisis(emptyList(), proposes, 3))
+        assertEquals(listOf(paul), ReglesSelectionOcctax.observateursChoisis(listOf(paul), proposes, 3))
+        assertEquals(listOf(alice, paul), ReglesSelectionOcctax.observateursChoisis(listOf(alice, paul), proposes, 3), "dans leur ordre")
+        val fantome = GeoNatureObservateur(99, "Parti")
+        assertEquals(listOf(paul), ReglesSelectionOcctax.observateursChoisis(listOf(fantome, paul), proposes, 3))
+        assertEquals(listOf(alice), ReglesSelectionOcctax.observateursChoisis(listOf(fantome), proposes, 3), "fantôme : retour à l'utilisateur connecté")
         assertEquals(listOf(paul, alice), ReglesSelectionOcctax.observateursProposes(listOf(paul, alice), 3, "DUPONT Alice"))
-        assertNull(ReglesSelectionOcctax.observateurChoisi("", listOf(paul), -1), "inconnu tant qu'on n'est pas connecté")
+        assertEquals(emptyList(), ReglesSelectionOcctax.observateursChoisis(emptyList(), listOf(paul), -1), "inconnu tant qu'on n'est pas connecté")
     }
 }

@@ -162,11 +162,20 @@ class ParametresViewModel(private val services: ServicesGeoNature) : ViewModel()
     var listeChoisie by mutableStateOf<GeoNatureListe?>(null)
         private set
     /** Les observateurs proposés ; l'utilisateur connecté est l'observateur par défaut tant qu'aucun
-     *  autre n'est choisi. */
+     *  autre n'est ajouté. */
     var observateurs by mutableStateOf(emptyList<GeoNatureObservateur>())
         private set
-    var observateurChoisi by mutableStateOf<GeoNatureObservateur?>(null)
+    /** Les observateurs par défaut (ticket n° 3), dans l'ordre de leur ajout. */
+    var observateursChoisis by mutableStateOf(emptyList<GeoNatureObservateur>())
         private set
+    /** Tous ceux du serveur, quel que soit le mode. */
+    private var tousObservateurs = emptyList<GeoNatureObservateur>()
+
+    /** L'utilisateur connecté, seul choisi, ne se retire pas : il reviendrait aussitôt. */
+    val observateursRetirables: Boolean get() = observateursChoisis.singleOrNull()?.idRole != config.idRoleUtilisateur
+
+    /** Saisie simplifiée : il est aussi le seul proposé, son nom suffit. */
+    val observateursFiges: Boolean get() = simplifie && !observateursRetirables && observateurs == observateursChoisis
     /** Ce que le cache a de la liste choisie (ou imposée par le jeu choisi). */
     var messageListe by mutableStateOf<MessageListe?>(null)
         private set
@@ -176,7 +185,7 @@ class ParametresViewModel(private val services: ServicesGeoNature) : ViewModel()
      *  demandée à un compte qui n'a que Monitoring ([suivisSeuls]). */
     val jddManquant: Boolean get() = !suivisSeuls && datasetChoisi == null
     val listeManquante: Boolean get() = !suivisSeuls && !listes.imposee && listes.listes.isNotEmpty() && listeChoisie == null
-    val observateurManquant: Boolean get() = !suivisSeuls && observateurChoisi == null
+    val observateurManquant: Boolean get() = !suivisSeuls && observateursChoisis.isEmpty()
     private var toutesListes = emptyList<GeoNatureListe>()
 
     // ─── Mode de saisie ───
@@ -583,7 +592,8 @@ class ParametresViewModel(private val services: ServicesGeoNature) : ViewModel()
         listes = ListesProposees(emptyList(), imposee = false)
         listeChoisie = null
         observateurs = emptyList()
-        observateurChoisi = null
+        observateursChoisis = emptyList()
+        tousObservateurs = emptyList()
     }
 
     /** « Tester la connexion ». Une saisie qui n'est pas une adresse est refusée sans rien enregistrer.
@@ -820,11 +830,18 @@ class ParametresViewModel(private val services: ServicesGeoNature) : ViewModel()
         }
     }
 
-    /** L'observateur par défaut ; null le ramène à l'utilisateur connecté. */
-    fun choisirObservateur(observateur: GeoNatureObservateur?) {
-        config.observateurDefautId = observateur?.idRole?.toString() ?: ""
-        config.observateurDefautNom = observateur?.nomComplet ?: ""
-        observateurChoisi = ReglesSelectionOcctax.observateurChoisi(config.observateurDefautId, observateurs, config.idRoleUtilisateur)
+    /** Ajoute l'observateur proposé n° [position] à ceux par défaut ; déjà choisi, il garde son rang. */
+    fun ajouterObservateur(position: Int) {
+        val ajoute = observateurs.getOrNull(position)?.takeIf { it !in observateursChoisis } ?: return
+        definirObservateurs(observateursChoisis + ajoute)
+    }
+
+    /** Le dernier retiré ramène l'utilisateur connecté. */
+    fun retirerObservateur(id: Int) = definirObservateurs(observateursChoisis.filter { it.idRole != id })
+
+    private fun definirObservateurs(liste: List<GeoNatureObservateur>) {
+        config.definirObservateursDefaut(liste)
+        observateursChoisis = ReglesSelectionOcctax.observateursChoisis(liste, tousObservateurs, config.idRoleUtilisateur)
         viewModelScope.launch { majStatut() }
     }
 
@@ -862,12 +879,14 @@ class ParametresViewModel(private val services: ServicesGeoNature) : ViewModel()
         val proposes = ReglesSelectionOcctax.observateursProposes(observateursCache, config.idRoleUtilisateur, config.nomUtilisateur)
         // Saisie simplifiée : seul l'utilisateur connecté est au menu.
         observateurs = if (simplifie) ReglesSelectionOcctax.observateursSimplifies(proposes, config.idRoleUtilisateur) else proposes
-        // L'observateur déjà choisi se juge sur tous ceux du serveur : changer de mode ne l'efface pas.
-        if (observateursCache.isNotEmpty() && proposes.none { it.idRole.toString() == config.observateurDefautId }) {
-            config.observateurDefautId = ""
-            config.observateurDefautNom = ""
+        tousObservateurs = proposes
+        // Ceux déjà choisis se jugent sur tous ceux du serveur : changer de mode ne les efface pas.
+        val choisis = config.observateursDefautChoisis
+        if (observateursCache.isNotEmpty()) {
+            val restants = choisis.filter { c -> proposes.any { it.idRole == c.idRole } }
+            if (restants != choisis) config.definirObservateursDefaut(restants)
         }
-        observateurChoisi = ReglesSelectionOcctax.observateurChoisi(config.observateurDefautId, proposes, config.idRoleUtilisateur)
+        observateursChoisis = ReglesSelectionOcctax.observateursChoisis(choisis, proposes, config.idRoleUtilisateur)
     }
 
     /** Les listes proposées pour le jeu choisi (celle qu'il impose, ou toutes) et la liste choisie. */

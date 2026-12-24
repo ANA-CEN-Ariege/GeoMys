@@ -29,8 +29,11 @@ import fr.ariegenature.geomys.json.JSONArray
 import fr.ariegenature.geomys.json.JSONObject
 import fr.ariegenature.geomys.model.GeoNatureDataset
 import fr.ariegenature.geomys.model.GeoNatureListe
+import fr.ariegenature.geomys.model.GeoNatureObservateur
+import fr.ariegenature.geomys.store.io.JSON_STOCKAGE
 import fr.ariegenature.geomys.store.io.listeDepuisJson
 import kotlin.concurrent.Volatile
+import kotlinx.serialization.builtins.ListSerializer
 
 /** Les clés de `OCCTAX.form_fields` que le schéma du serveur masque par défaut (FormConfig de
  *  conf_schema_toml.py) ; toutes les autres sont affichées par défaut. */
@@ -98,9 +101,8 @@ class GeoNatureConfig(private val prefs: Settings, private val coffre: CoffreMot
         get() = prefs.getString("gn_taxa_liste", "")
         set(v) = prefs.putString("gn_taxa_liste", v)
 
-    /** L'observateur par défaut des Paramètres (id_role et nom complet), obligatoire : l'utilisateur
-     *  connecté au départ, modifiable. Il est l'observateur et le déterminateur d'un nouveau relevé ;
-     *  vide, l'utilisateur connecté. */
+    /** Le premier observateur par défaut des Paramètres (id_role et nom complet) ; vide, l'utilisateur
+     *  connecté. Les suivants : [observateursDefautAutres]. */
     var observateurDefautId: String
         get() = prefs.getString("gn_obs_defaut_id", "")
         set(v) = prefs.putString("gn_obs_defaut_id", v)
@@ -109,17 +111,45 @@ class GeoNatureConfig(private val prefs: Settings, private val coffre: CoffreMot
         get() = prefs.getString("gn_obs_defaut_nom", "")
         set(v) = prefs.putString("gn_obs_defaut_nom", v)
 
-    /** L'observateur d'un nouveau relevé : celui des Paramètres, sinon l'utilisateur connecté,
-     *  comme le web ; null s'il n'est pas connu. */
-    val idObservateurParDefaut: Int?
-        get() = observateurDefautId.trim().toIntOrNull()?.takeIf { it > 0 } ?: idRoleUtilisateur.takeIf { it > 0 }
+    /** Les observateurs par défaut après le premier (ticket n° 3), à part : le réglage d'une version à un
+     *  seul observateur reste lu tel quel. */
+    private var observateursDefautAutres: List<GeoNatureObservateur>
+        get() = listeDepuisJson(GeoNatureObservateur.serializer(), prefs.getString("gn_obs_defaut_autres", ""))
+        set(v) = prefs.putString(
+            "gn_obs_defaut_autres",
+            if (v.isEmpty()) "" else JSON_STOCKAGE.encodeToString(ListSerializer(GeoNatureObservateur.serializer()), v),
+        )
 
-    /** Le nom complet de [idObservateurParDefaut] : celui de l'observateur des Paramètres, sinon
-     *  celui de l'utilisateur connecté (« NOM Prénom »), sinon son identifiant. Le déterminateur et
-     *  le texte des observateurs d'un nouveau relevé. */
-    val nomObservateurParDefaut: String
-        get() = observateurDefautNom.takeIf { observateurDefautId.trim().toIntOrNull()?.let { id -> id > 0 } == true && it.isNotBlank() }
-            ?: nomUtilisateur.ifEmpty { login }
+    /** Les observateurs par défaut choisis dans les Paramètres, dans leur ordre ; aucun tant que
+     *  l'utilisateur connecté n'a pas été complété ou remplacé. */
+    val observateursDefautChoisis: List<GeoNatureObservateur>
+        get() {
+            val premier = observateurDefautId.trim().toIntOrNull()?.takeIf { it > 0 } ?: return emptyList()
+            return (listOf(GeoNatureObservateur(premier, observateurDefautNom)) + observateursDefautAutres).distinctBy { it.idRole }
+        }
+
+    /** Règle les observateurs par défaut ; aucun : l'utilisateur connecté. */
+    fun definirObservateursDefaut(observateurs: List<GeoNatureObservateur>) {
+        observateurDefautId = observateurs.firstOrNull()?.idRole?.toString().orEmpty()
+        observateurDefautNom = observateurs.firstOrNull()?.nomComplet.orEmpty()
+        observateursDefautAutres = observateurs.drop(1)
+    }
+
+    /** Les observateurs d'une nouvelle saisie : ceux des Paramètres, sinon l'utilisateur connecté, comme
+     *  le web ; vide s'il n'est pas connu. */
+    val observateursParDefaut: List<GeoNatureObservateur>
+        get() = observateursDefautChoisis.ifEmpty {
+            listOfNotNull(idRoleUtilisateur.takeIf { it > 0 }?.let { GeoNatureObservateur(it, nomUtilisateur.ifEmpty { login }) })
+        }
+
+    /** Les noms complets (« NOM Prénom ») des [observateursParDefaut], sinon celui de l'utilisateur
+     *  connecté, sinon son identifiant. */
+    val nomsObservateursParDefaut: List<String>
+        get() = observateursParDefaut.map { it.nomComplet }.filter { it.isNotBlank() }
+            .ifEmpty { listOf(nomUtilisateur.ifEmpty { login }).filter { it.isNotBlank() } }
+
+    /** Le texte des observateurs d'une nouvelle saisie, quand le serveur les veut en texte libre. */
+    val texteObservateursParDefaut: String get() = nomsObservateursParDefaut.joinToString(", ")
 
     /** Nom complet (« NOM Prénom », le `nom_complet` du web) renvoyé par GeoNature lors de la
      *  dernière connexion réussie, mis à jour par le test de connexion et la synchro : le
@@ -512,12 +542,12 @@ class GeoNatureConfig(private val prefs: Settings, private val coffre: CoffreMot
             idPresentDansCache(listesCacheJson, taxaListeId.trim().toIntOrNull(), "id") ||
             listeDepuisJson(GeoNatureListe.serializer(), listesCacheJson).isEmpty()
 
-    /** L'observateur par défaut est réglé : celui choisi, l'utilisateur connecté ou un observateur
-     *  encore dans le cache, sinon l'utilisateur connecté, s'il est connu. */
+    /** Les observateurs par défaut sont réglés : chacun est l'utilisateur connecté ou un observateur
+     *  encore dans le cache ; sans choix, l'utilisateur connecté, s'il est connu. */
     val observateurParDefautValide: Boolean
         get() {
-            val choisi = observateurDefautId.trim().toIntOrNull()?.takeIf { it > 0 } ?: return idRoleUtilisateur > 0
-            return choisi == idRoleUtilisateur || idPresentDansCache(observateursCacheJson, choisi, "idRole")
+            val choisis = observateursDefautChoisis.ifEmpty { return idRoleUtilisateur > 0 }
+            return choisis.all { it.idRole == idRoleUtilisateur || idPresentDansCache(observateursCacheJson, it.idRole, "idRole") }
         }
 
     /** Saisie OCCTAX (multi/mono) réellement réalisable : connexion configurée ET les trois

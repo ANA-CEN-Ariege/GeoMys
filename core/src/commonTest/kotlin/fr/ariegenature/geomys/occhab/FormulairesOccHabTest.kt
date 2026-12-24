@@ -24,7 +24,9 @@
 package fr.ariegenature.geomys.occhab
 
 import com.russhwolf.settings.MapSettings
+import fr.ariegenature.geomys.ServicesDeTest
 import fr.ariegenature.geomys.model.GeoNatureDataset
+import fr.ariegenature.geomys.model.GeoNatureObservateur
 import fr.ariegenature.geomys.model.OccHabHabitat
 import fr.ariegenature.geomys.model.OccHabSaisie
 import fr.ariegenature.geomys.model.OccHabStation
@@ -152,7 +154,7 @@ class FormulairesOccHabTest {
     fun le_releve_precedent_reprend_tout_sauf_les_dates_et_le_commentaire() {
         val config = config().apply { idRoleUtilisateur = 3 }
         val vierge = detailsSessionParDefaut(config, aujourdhui = 86_400_000L)
-        assertEquals(emptyList(), vierge.observateursIds, "le web ne pose aucun observateur")
+        assertEquals(emptyList(), vierge.observateursIds, "la liste d'OccHab n'est pas chargée")
         assertEquals(86_400_000L, vierge.dateMin)
         config.datasetsCreablesOcchab = setOf(12)
         config.datasetsOcchabCacheJson = listeVersJson(GeoNatureDataset.serializer(), listOf(GeoNatureDataset(12, "Prairies", moduleCodes = listOf("OCCHAB"))))
@@ -326,5 +328,24 @@ class FormulairesOccHabTest {
         assertFalse(MesStations.peutEditer(envoyee))
         assertEquals("2 stations", MesStations.nbStations(recente))
         assertTrue(MesStations.messageSuppression(ancienne).endsWith("(1 station) ? Cette action est définitive."))
+    }
+
+    /** L'observateur par défaut des Paramètres (ticket n° 3), si la liste d'OccHab le propose. */
+    @Test
+    fun la_premiere_station_prend_l_observateur_par_defaut() {
+        val config = ServicesDeTest().services.config
+        config.definirObservateursDefaut(listOf(GeoNatureObservateur(3, "MARTIN Alice"), GeoNatureObservateur(8, "DUPONT Paul")))
+        assertEquals(emptyList(), detailsSessionParDefaut(config).observateursIds, "liste d'OccHab pas chargée")
+        config.observateursOcchabCacheJson = """[{"idRole":8,"nomComplet":"DUPONT Paul"}]"""
+        detailsSessionParDefaut(config).let {
+            assertEquals(listOf(8), it.observateursIds)
+            assertEquals(listOf("DUPONT Paul"), it.observateursNoms)
+            assertEquals(null, it.observateursTxt)
+        }
+        config.occhabObservateursEnTexte = true
+        detailsSessionParDefaut(config).let {
+            assertEquals(emptyList(), it.observateursIds)
+            assertEquals("MARTIN Alice, DUPONT Paul", it.observateursTxt)
+        }
     }
 }

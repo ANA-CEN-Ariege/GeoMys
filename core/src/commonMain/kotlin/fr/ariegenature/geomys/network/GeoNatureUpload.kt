@@ -447,7 +447,7 @@ class GeoNatureUpload(
                     // relevé pour auteur, « année_mois_jour_lb_nom_cd_nom » pour titre (le premier
                     // espace du nom en « _ »), « lb_nom observé le jour/mois/année » pour description.
                     val auteur = groupe.first().observateursReleveNoms.filter { it.isNotBlank() }
-                        .ifEmpty { listOf(config.nomObservateurParDefaut) }
+                        .ifEmpty { config.nomsObservateursParDefaut }
                         .joinToString(", ")
                     val jour = Instant.fromEpochMilliseconds(dateMin).toLocalDateTime(TimeZone.currentSystemDefault()).date
                     val lbNom = obs.cdNom?.let(nomScientifique) ?: obs.espece
@@ -710,11 +710,11 @@ class GeoNatureUpload(
         // Les champs additionnels du formulaire du relevé, typés comme le web : ceux de son jeu de
         // données. Portés par la 1re obs du groupe (toutes les obs d'un même releveId en ont la copie).
         val champsReleve = ChampsAdditionnels.defsPour(config.additionalFieldsOcctaxJson, AdditionalFieldsObject.RELEVE, datasetGroupe)
-        // Sans observateur réglé, celui que « Détails » propose : l'observateur par défaut des
-        // Paramètres, au départ l'utilisateur connecté, comme le web.
+        // Sans observateur réglé (un relevé d'avant le ticket n° 3), ceux que « Détails » propose : les
+        // observateurs par défaut des Paramètres, au départ l'utilisateur connecté, comme le web.
         val observateursGroupe = premiere.observateursReleveIds.filter { it > 0 }
             .ifEmpty { listOfNotNull(premiere.observateurReleveId?.takeIf { it > 0 }) }
-            .ifEmpty { listOfNotNull(config.observateurDefautId.trim().toIntOrNull()?.takeIf { it > 0 } ?: idRole) }
+            .ifEmpty { config.observateursDefautChoisis.map { it.idRole }.ifEmpty { listOfNotNull(idRole) } }
         // Un champ facultatif vide : omis à la création, null à la mise à jour (sinon le serveur
         // garderait l'ancienne valeur).
         fun JSONObject.champ(cle: String, valeur: Any?) {
@@ -738,9 +738,9 @@ class GeoNatureUpload(
                 if (idRole != null) put("id_digitiser", idRole)
             }
             // Observateurs en texte libre (`OCCTAX.observers_txt`) : leur texte seul, comme le web,
-            // le nom complet de l'observateur par défaut à défaut ; sinon la liste.
+            // les noms complets des observateurs par défaut à défaut ; sinon la liste.
             if (config.occtaxObservateursEnTexte) {
-                put("observers_txt", premiere.observateursReleveTxt?.takeIf { it.isNotBlank() } ?: config.nomObservateurParDefaut)
+                put("observers_txt", premiere.observateursReleveTxt?.takeIf { it.isNotBlank() } ?: config.texteObservateursParDefaut)
             } else if (observateursGroupe.isNotEmpty()) {
                 put("observers", JSONArray().apply { observateursGroupe.forEach { put(it) } })
             }

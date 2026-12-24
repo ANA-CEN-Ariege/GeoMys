@@ -31,14 +31,16 @@ import fr.ariegenature.geomys.store.TaxRefCache
 import fr.ariegenature.geomys.store.TaxRefEntry
 import fr.ariegenature.geomys.ui.ServicesEssai
 import fr.ariegenature.geomys.ui.laisserFinirLeTravailDeFond
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import kotlin.test.AfterTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class JeuxPersonnelsTest {
@@ -131,7 +133,7 @@ class JeuxPersonnelsTest {
         assertEquals(listOf(8, 12), vm.observateurs.map { it.idRole }, "mode pro : tous")
         vm.choisirMode(ModeSaisie.SIMPLIFIE)
         assertEquals(listOf(8), vm.observateurs.map { it.idRole })
-        assertEquals(8, vm.observateurChoisi?.idRole)
+        assertEquals(listOf(8), vm.observateursChoisis.map { it.idRole })
         vm.choisirMode(ModeSaisie.PRO)
         assertEquals(listOf(8, 12), vm.observateurs.map { it.idRole })
     }
@@ -141,8 +143,15 @@ class JeuxPersonnelsTest {
         val vm = vm(idObservateur = "12")
         vm.choisirMode(ModeSaisie.SIMPLIFIE)
         assertEquals(listOf(8), vm.observateurs.map { it.idRole })
-        assertEquals(12, vm.observateurChoisi?.idRole)
+        assertEquals(listOf(12), vm.observateursChoisis.map { it.idRole })
         assertEquals("12", config.observateurDefautId)
+        assertFalse(vm.observateursFiges)
+        // L'utilisateur connecté, seul proposé, s'y ajoute ; l'autre retiré, il reste seul, sans croix ni liste.
+        vm.ajouterObservateur(0)
+        assertEquals(listOf(12, 8), vm.observateursChoisis.map { it.idRole })
+        vm.retirerObservateur(12)
+        assertEquals(listOf(8), vm.observateursChoisis.map { it.idRole })
+        assertTrue(vm.observateursFiges)
     }
 
     @Test

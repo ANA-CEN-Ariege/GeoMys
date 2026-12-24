@@ -32,6 +32,12 @@ import fr.ariegenature.geomys.store.TaxRefCache
 import fr.ariegenature.geomys.store.TaxRefEntry
 import fr.ariegenature.geomys.ui.ServicesEssai
 import fr.ariegenature.geomys.ui.laisserFinirLeTravailDeFond
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -40,12 +46,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import kotlin.test.AfterTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SelectionsObligatoiresTest {
@@ -103,14 +103,14 @@ class SelectionsObligatoiresTest {
     @Test
     fun le_jeu_et_la_liste_sont_a_choisir_et_bloquent_la_sortie() {
         val vm = vm()
-        attendre { vm.sectionDonneesVisible && vm.observateurChoisi != null }
+        attendre { vm.sectionDonneesVisible && vm.observateursChoisis.isNotEmpty() }
         // Rien d'office : le jeu et la liste sont vides et portent la barre ; l'observateur est
         // l'utilisateur connecté.
         assertNull(vm.datasetChoisi)
         assertNull(vm.listeChoisie)
         assertTrue(vm.jddManquant)
         assertTrue(vm.listeManquante)
-        assertEquals("MARTIN Alice", vm.observateurChoisi?.nomComplet)
+        assertEquals(listOf("MARTIN Alice"), vm.observateursChoisis.map { it.nomComplet })
         assertFalse(vm.observateurManquant)
         vm.valider()
         assertEquals(
@@ -137,7 +137,7 @@ class SelectionsObligatoiresTest {
     private fun vmSansJeu(mode: ModeSaisie, dit: Boolean = true): ParametresViewModel {
         essai.services.preferences.modeSaisie = mode
         val vm = vm()
-        attendre { vm.sectionDonneesVisible && vm.observateurChoisi != null }
+        attendre { vm.sectionDonneesVisible && vm.observateursChoisis.isNotEmpty() }
         essai.services.config.datasetsCacheJson = ""
         essai.services.config.datasetsCreablesOcctax = emptySet()
         essai.services.config.sansJeuOcctax = dit
@@ -190,7 +190,7 @@ class SelectionsObligatoiresTest {
     @Test
     fun la_liste_imposee_par_le_jeu_suffit() {
         val vm = vm()
-        attendre { vm.sectionDonneesVisible && vm.observateurChoisi != null }
+        attendre { vm.sectionDonneesVisible && vm.observateursChoisis.isNotEmpty() }
         vm.choisirDataset(vm.datasets.first { it.id == 6 })
         assertTrue(vm.listes.imposee)
         assertFalse(vm.listeManquante, "le jeu 6 impose la liste 100")
@@ -198,13 +198,20 @@ class SelectionsObligatoiresTest {
     }
 
     @Test
-    fun un_observateur_choisi_puis_retire_revient_a_l_utilisateur_connecte() {
+    fun les_observateurs_par_defaut_s_ajoutent_et_se_retirent() {
         val vm = vm()
-        attendre { vm.sectionDonneesVisible && vm.observateurChoisi != null }
-        vm.choisirObservateur(vm.observateurs.first { it.idRole == 8 })
-        assertEquals("MARTIN Paul", vm.observateurChoisi?.nomComplet)
-        vm.choisirObservateur(null)
-        assertEquals("MARTIN Alice", vm.observateurChoisi?.nomComplet)
+        attendre { vm.sectionDonneesVisible && vm.observateursChoisis.isNotEmpty() }
+        assertFalse(vm.observateursRetirables, "l'utilisateur connecté, seul, reviendrait aussitôt")
+        val paul = vm.observateurs.indexOfFirst { it.idRole == 8 }
+        vm.ajouterObservateur(paul)
+        vm.ajouterObservateur(paul)
+        assertEquals(listOf("MARTIN Alice", "MARTIN Paul"), vm.observateursChoisis.map { it.nomComplet })
+        assertTrue(vm.observateursRetirables)
+        // L'utilisateur connecté se retire aussi ; le dernier retiré le ramène.
+        vm.retirerObservateur(vm.observateursChoisis.first().idRole)
+        assertEquals(listOf("MARTIN Paul"), vm.observateursChoisis.map { it.nomComplet })
+        vm.retirerObservateur(8)
+        assertEquals(listOf("MARTIN Alice"), vm.observateursChoisis.map { it.nomComplet })
         assertFalse(vm.observateurManquant)
     }
 
@@ -212,7 +219,7 @@ class SelectionsObligatoiresTest {
     fun une_liste_absente_du_telephone_se_charge_des_son_choix() {
         // 21 octobre : la synchro ne charge que les listes utiles.
         val vm = vm()
-        attendre { vm.sectionDonneesVisible && vm.observateurChoisi != null }
+        attendre { vm.sectionDonneesVisible && vm.observateursChoisis.isNotEmpty() }
         vm.choisirListe(GeoNatureListe(102, "Lichens"))
         assertEquals(EvenementParametres.Toast("Chargement de la liste « Lichens »…", longue = false), vm.evenement())
         assertTrue(vm.synchroEnCours, "le chargement est lancé")

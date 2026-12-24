@@ -290,8 +290,9 @@ class SaisieMono(
             idDatasetReleve = idDatasetEffectif(),
             typGrpReleve = typGrp.ifEmpty { null },
             champsReleveExtra = champsExtra,
-            observateursReleveIds = idsObservateurs,
-            observateursReleveNoms = nomsObservateurs,
+            // Fixés au « + », comme ceux d'un relevé multi-taxons à sa création.
+            observateursReleveIds = DetailsReleveFormulaire.idsObservateursDepart(idsObservateurs, config),
+            observateursReleveNoms = DetailsReleveFormulaire.nomsObservateursDepart(nomsObservateurs, config),
             commentReleve = commentaire.ifEmpty { null },
             cdHabReleve = cdHab,
             habitatReleveLabel = habitatLabel,
@@ -299,7 +300,7 @@ class SaisieMono(
             dateFinReleve = dateFin,
             heureDebutReleve = heureAuto ?: heureDebut,
             heureFinReleve = heureAuto ?: heureFin,
-            observateursReleveTxt = observateursTexte,
+            observateursReleveTxt = observateursTexte ?: DetailsReleveFormulaire.observateursTexteDepart(config).takeIf { config.occtaxObservateursEnTexte },
         )
     }
 
