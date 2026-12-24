@@ -48,7 +48,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Les propositions d'un périmètre (groupe × mode × liste) et leurs clés normalisées. */
+/** Les propositions d'un périmètre (groupe × liste) et leurs clés normalisées. */
 private class Propositions(val liste: List<SuggestionTaxon>, val normalisees: List<Pair<String, SuggestionTaxon>>)
 
 /** Les espèces qui ressemblent à ce qu'une dictée non reconnue a [entendu]. [enCours] : la phrase
@@ -60,16 +60,16 @@ private class Vocaux(val entendu: String, val liste: List<SuggestionTaxon>, val 
 internal fun premierNomFrancais(statut: TaxRefStatut.Trouve): String? =
     statut.nomFrancais?.split(",")?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
 
-/** Le champ espèce d'une saisie : palette des groupes chargés, mode « nom scientifique » (mémorisé),
- *  texte tapé, propositions filtrées à chaque frappe hors du fil de l'interface ([calcul]), ligne
- *  de statut TaxRef. [libelle] : l'invite du champ selon le groupe et le mode. Les espèces sont
+/** Le champ espèce d'une saisie : palette des groupes chargés, texte tapé (nom français ou
+ *  scientifique), propositions filtrées à chaque frappe hors du fil de l'interface ([calcul]), ligne
+ *  de statut TaxRef. [libelle] : l'invite du champ selon le groupe. Les espèces sont
  *  celles de la liste du relevé, comme sur le web : celle de son jeu de données ([idDataset]), sinon
  *  celle de la configuration d'OccTax, sinon toutes. */
 class EtatChampEspece(
     private val services: ServicesGeoNature,
     private val portee: CoroutineScope,
-    taxonInitial: Taxon,
-    private val libelle: (Taxon, Boolean) -> String,
+    taxonInitial: Taxon?,
+    private val libelle: (Taxon?) -> String,
     private val calcul: CoroutineDispatcher = Dispatchers.Default,
     private val idDataset: () -> Int? = { null },
 ) {
@@ -83,9 +83,9 @@ class EtatChampEspece(
     /** Les groupes de la palette (ceux qui ont des taxons chargés), null pendant leur calcul. */
     var groupes by mutableStateOf<List<Taxon>?>(null)
         private set
+
+    /** Le groupe choisi dans la palette, null : « Toutes espèces » (ticket n° 4). */
     var taxon by mutableStateOf(taxonInitial)
-        private set
-    var nomScientifique by mutableStateOf(preferences.rechercheNomSci())
         private set
     var texte by mutableStateOf("")
         private set
@@ -125,7 +125,7 @@ class EtatChampEspece(
      *  choix referme la liste, comme `performCompletion` d'AutoCompleteTextView). */
     private var texteChoisi by mutableStateOf<String?>(null)
 
-    val recherche = RechercheTaxRef(portee) { nom -> services.taxRefService.rechercher(nom, taxon, idListe, nomScientifique) }
+    val recherche = RechercheTaxRef(portee) { nom -> services.taxRefService.rechercher(nom, taxon, idListe) }
 
     /** Le jeu de données du relevé a pu changer (« Détails ») : sa liste de taxons fait les
      *  propositions, et le texte tapé est re-résolu. */
@@ -145,7 +145,11 @@ class EtatChampEspece(
     /** La liste de taxons du relevé, pour la dictée. */
     val listeTaxons: Int? get() = idListe
 
-    val libelleChamp: String get() = libelle(taxon, nomScientifique)
+    val libelleChamp: String get() = libelle(taxon)
+
+    /** Le groupe de l'espèce [cdNom] choisie ici : celui de la palette ou, sous « Toutes espèces », le
+     *  sien. Toute espèce proposée en a un ; le dernier repli est celui d'une observation sans groupe. */
+    fun groupeDe(cdNom: Int?): Taxon = taxon ?: cdNom?.let(services.taxRef::groupeDe) ?: Taxon.OISEAU
 
     /** Les entrées du cache par cd_nom (nom scientifique d'un cd_nom). */
     var entrees by mutableStateOf<Map<Int, TaxRefEntry>>(emptyMap())
@@ -183,7 +187,7 @@ class EtatChampEspece(
             // l'ancien groupe, il est re-résolu dans le nouveau, comme après un choix de groupe.
             if (taxon != voulu && texte.isNotEmpty()) recherche.relancer(texte)
         }
-        // Filtre des propositions à chaque frappe, hors du fil de l'interface (15 000 à 50 000 noms).
+        // Filtre des propositions à chaque frappe, hors du fil de l'interface (jusqu'à 130 000 noms).
         portee.launch {
             snapshotFlow { Triple(texte, propositions, texteChoisi) }.collectLatest { (requete, p, choisi) ->
                 filtrees = if (p == null || requete.isEmpty() || requete == choisi) emptyList()
@@ -192,22 +196,13 @@ class EtatChampEspece(
         }
     }
 
-    /** Change de groupe ; [nouveau] est mémorisé pour la prochaine saisie (mono ou multi-taxons).
+    /** Change de groupe (null : « Toutes espèces ») ; [nouveau] est mémorisé pour la prochaine saisie (mono ou multi-taxons).
      *  Le texte tapé est CONSERVÉ et re-résolu dans le nouveau groupe : on tape souvent le nom
      *  avant de s'apercevoir qu'on est dans le mauvais groupe. */
-    fun choisirTaxon(nouveau: Taxon) {
+    fun choisirTaxon(nouveau: Taxon?) {
         if (nouveau == taxon) return
         taxon = nouveau
         preferences.memoiserTaxon(nouveau)
-        rafraichirPropositions()
-        recherche.relancer(texte)
-    }
-
-    /** Le texte survit aussi à la bascule ; un nom français affichera « Nom invalide » tant qu'il
-     *  n'est pas remplacé. */
-    fun basculerNomScientifique(actif: Boolean) {
-        nomScientifique = actif
-        preferences.memoiserNomSci(actif)
         rafraichirPropositions()
         recherche.relancer(texte)
     }
@@ -261,18 +256,18 @@ class EtatChampEspece(
         // serait tenu pour choisi.
         poserTexte(entendu)
         recherche.reset()
-        val perimetre = Triple(taxon, nomScientifique, idListe)
+        val perimetre = taxon to idListe
         portee.launch {
-            val (statut, _) = services.taxRefService.rechercherParmiCandidats(hypotheses, perimetre.first, perimetre.third, perimetre.second)
+            val (statut, _) = services.taxRefService.rechercherParmiCandidats(hypotheses, perimetre.first, perimetre.second)
             val proches = withContext(calcul) {
-                services.taxRefLocal.candidatsVocaux(hypotheses, perimetre.first, perimetre.second, perimetre.third)
+                services.taxRefLocal.candidatsVocaux(hypotheses, perimetre.first, perimetre.second)
             }
             // Le texte ou le périmètre ont changé entre-temps : ces espèces ne répondent plus à rien.
-            if (texte != entendu || perimetre != Triple(taxon, nomScientifique, idListe)) return@launch
+            if (texte != entendu || perimetre != (taxon to idListe)) return@launch
             val reconnue = (statut as? TaxRefStatut.Trouve)?.let { trouve ->
-                // Telle que la liste la propose ici (nom français ou scientifique selon le mode).
+                // Telle que la liste la propose ici : par un nom français, sinon par son nom scientifique.
                 propositions?.liste?.firstOrNull { it.cdNom == trouve.cdNom }
-                    ?: SuggestionTaxon((if (nomScientifique) null else premierNomFrancais(trouve)) ?: trouve.nomScientifique, trouve.cdNom)
+                    ?: SuggestionTaxon(premierNomFrancais(trouve) ?: trouve.nomScientifique, trouve.cdNom)
             }
             val liste = listOfNotNull(reconnue) + proches.filter { it.cdNom != reconnue?.cdNom }
             // Rien de reconnu : le statut du texte entendu (« Nom invalide »), que la ligne « Entendu »
@@ -294,12 +289,12 @@ class EtatChampEspece(
         recherche.reset()
         prochesEnCours?.cancel()
         if (entendu.isBlank()) return
-        val perimetre = Triple(taxon, nomScientifique, idListe)
+        val perimetre = taxon to idListe
         prochesEnCours = portee.launch {
             val proches = withContext(calcul) {
-                services.taxRefLocal.candidatsVocaux(listOf(entendu), perimetre.first, perimetre.second, perimetre.third)
+                services.taxRefLocal.candidatsVocaux(listOf(entendu), perimetre.first, perimetre.second)
             }
-            if (texte != entendu || perimetre != Triple(taxon, nomScientifique, idListe)) return@launch
+            if (texte != entendu || perimetre != (taxon to idListe)) return@launch
             if (proches.isNotEmpty()) vocaux = Vocaux(entendu, proches, enCours = true)
         }
     }
@@ -311,20 +306,20 @@ class EtatChampEspece(
         propositions = null
         nomsDictee = emptyList()
         vocaux = null
-        val perimetre = Triple(taxon, nomScientifique, idListe)
+        val perimetre = taxon to idListe
         portee.launch {
             val (calculees, listeAbsente, noms) = withContext(calcul) {
-                val (liste, normalisees) = services.taxRefLocal.getPropositionsNormalisees(perimetre.first, perimetre.second, perimetre.third)
+                val (liste, normalisees) = services.taxRefLocal.getPropositionsNormalisees(perimetre.first, perimetre.second)
                 // Liste de taxons configurée mais absente du cache : rien n'est proposé et rien ne
                 // sera accepté — on le dit sous le champ.
                 Triple(
                     Propositions(liste, normalisees),
-                    perimetre.third != null && services.taxRef.listeAbsenteDuCache(perimetre.third!!),
+                    perimetre.second?.let(services.taxRef::listeAbsenteDuCache) == true,
                     nomsModeleDictee(liste),
                 )
             }
             // Un autre périmètre a été choisi entre-temps : ces propositions ne valent plus.
-            if (perimetre != Triple(taxon, nomScientifique, idListe)) return@launch
+            if (perimetre != (taxon to idListe)) return@launch
             recherche.signalerPasDeDonnees(listeAbsente)
             propositions = calculees
             nomsDictee = noms

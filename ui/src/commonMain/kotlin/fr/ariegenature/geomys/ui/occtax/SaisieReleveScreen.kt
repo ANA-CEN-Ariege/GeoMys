@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +45,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -69,18 +69,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.ariegenature.geomys.model.Taxon
 import fr.ariegenature.geomys.occtax.EspeceReleve
 import fr.ariegenature.geomys.occtax.RequisEspece
+import fr.ariegenature.geomys.occtax.TOUTES_ESPECES
 import fr.ariegenature.geomys.ui.composants.BandeauNavigation
 import fr.ariegenature.geomys.ui.composants.BoutonAlerte
 import fr.ariegenature.geomys.ui.composants.BoutonContour
 import fr.ariegenature.geomys.ui.composants.BoutonIos
 import fr.ariegenature.geomys.ui.composants.DialogueConfirmation
-import fr.ariegenature.geomys.ui.composants.Interrupteur
 import fr.ariegenature.geomys.ui.composants.LocalToasts
 import fr.ariegenature.geomys.ui.composants.SymboleSf
 import fr.ariegenature.geomys.ui.composants.afficher
@@ -102,6 +103,9 @@ private const val TITRE = "Nouveau relevé"
 
 /** android.R.color.darker_gray : icônes des groupes non choisis. */
 private val GRIS_GROUPE = Color(0xFFAAAAAA)
+
+/** Fond de « Toutes espèces » choisi : aucune des couleurs des groupes. */
+private val GRIS_TOUTES = Color(0xFF546E7A)
 
 /** Le relevé en cours : groupe, espèces ajoutées une à une, ✓ pour le terminer. [onFicheEspece] ouvre
  *  la fiche de l'observation d'une espèce, « Détails » le dialogue des détails du relevé, [onTermine]
@@ -148,17 +152,11 @@ fun SaisieReleveScreen(
         if (ios) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = PLACE_BOUTON_FLOTTANT)) {
                 BandeauNavigation(vm.typeSaisieLabel, onAccueil, titreIos = TITRE)
-                // 20 pt entre le bandeau, les groupes, « Nom scientifique » et le champ espèce, comme en
+                // 20 pt entre le bandeau, les groupes, « Détails » et le champ espèce, comme en
                 // saisie mono (demande du 19 octobre).
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     PaletteGroupes(vm.groupes, vm.taxon, vm::choisirTaxon, Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp))
-                    // Le Toggle SwiftUI garde sa taille (libellé, puis l'interrupteur) ; l'espace restant
-                    // le sépare de « Détails ».
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Nom scientifique", fontSize = 13.sp, color = Color.White)
-                        Spacer(Modifier.width(8.dp))
-                        Interrupteur(vm.nomScientifique, vm::basculerNomScientifique, teinteIos = CouleursGeoMys.vert)
-                        Spacer(Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
                         BoutonDetailsIos(vm::ouvrirDetails)
                     }
                     ChampEspece(
@@ -199,14 +197,7 @@ fun SaisieReleveScreen(
                     BandeauNavigation(vm.typeSaisieLabel, onAccueil, Modifier.padding(bottom = 12.dp))
                     Text(TITRE, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 12.dp))
                     PaletteGroupes(vm.groupes, vm.taxon, vm::choisirTaxon, Modifier.padding(bottom = 12.dp))
-                    // L'interrupteur à gauche, « Détails » à droite.
-                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.defaultMinSize(minHeight = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Nom scientifique", fontSize = 13.sp)
-                            Spacer(Modifier.width(16.dp))
-                            Interrupteur(vm.nomScientifique, vm::basculerNomScientifique)
-                        }
-                        Spacer(Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.End) {
                         BoutonContour(
                             "Détails",
                             vm::ouvrirDetails,
@@ -270,7 +261,7 @@ internal fun messageSuppressionEspece(espece: EspeceReleve): String =
  *    sur la couleur du groupe choisi ;
  *  - iOS : boutons de 44 pt espacés de 8, icône blanc 70 %, blanche sur la couleur du groupe choisi. */
 @Composable
-internal fun PaletteGroupes(groupes: List<Taxon>?, choisi: Taxon, onChoix: (Taxon) -> Unit, modifier: Modifier) {
+internal fun PaletteGroupes(groupes: List<Taxon>?, choisi: Taxon?, onChoix: (Taxon?) -> Unit, modifier: Modifier) {
     val ios = estIos
     if (groupes == null) return
     Row(
@@ -278,28 +269,47 @@ internal fun PaletteGroupes(groupes: List<Taxon>?, choisi: Taxon, onChoix: (Taxo
         horizontalArrangement = Arrangement.spacedBy(if (ios) 8.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        for (groupe in groupes) {
-            val actif = groupe == choisi
-            if (ios) {
-                BoutonIos({ onChoix(groupe) }, opaciteAppui = 0.6f) {
-                    Box(
-                        Modifier.size(44.dp).background(if (actif) groupe.couleur else Color.Transparent, RoundedCornerShape(8.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) { IconeGroupe(groupe, 24, if (actif) Color.White else CouleursGeoMys.blanc70) }
-                }
-            } else {
-                val interactions = remember { MutableInteractionSource() }
-                Box(
-                    Modifier
-                        .defaultMinSize(minWidth = 88.dp, minHeight = 48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (actif) groupe.couleur else Color.Transparent)
-                        .clickable(interactions, ripple(color = if (actif) Color.White else GRIS_GROUPE), role = Role.Button) { onChoix(groupe) }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) { IconeGroupe(groupe, 24, if (actif) Color.White else GRIS_GROUPE) }
+        // Sans données de saisie, aucun groupe : il n'y a pas d'espèce à proposer non plus.
+        if (groupes.isNotEmpty()) {
+            BoutonPalette(choisi == null, GRIS_TOUTES, { onChoix(null) }) { teinte ->
+                Text(
+                    TOUTES_ESPECES.replace(' ', '\n'),
+                    fontSize = 12.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    color = teinte,
+                )
             }
         }
+        for (groupe in groupes) {
+            BoutonPalette(groupe == choisi, groupe.couleur, { onChoix(groupe) }) { teinte -> IconeGroupe(groupe, 24, teinte) }
+        }
+    }
+}
+
+/** Un bouton de la palette, [couleur] en fond quand il est choisi ([actif]). */
+@Composable
+private fun BoutonPalette(actif: Boolean, couleur: Color, onClick: () -> Unit, contenu: @Composable (teinte: Color) -> Unit) {
+    val fond = if (actif) couleur else Color.Transparent
+    if (estIos) {
+        BoutonIos(onClick, opaciteAppui = 0.6f) {
+            Box(
+                Modifier.height(44.dp).widthIn(min = 44.dp).background(fond, RoundedCornerShape(8.dp)).padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) { contenu(if (actif) Color.White else CouleursGeoMys.blanc70) }
+        }
+    } else {
+        val interactions = remember { MutableInteractionSource() }
+        Box(
+            Modifier
+                .defaultMinSize(minWidth = 88.dp, minHeight = 48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(fond)
+                .clickable(interactions, ripple(color = if (actif) Color.White else GRIS_GROUPE), role = Role.Button, onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) { contenu(if (actif) Color.White else GRIS_GROUPE) }
     }
 }
 

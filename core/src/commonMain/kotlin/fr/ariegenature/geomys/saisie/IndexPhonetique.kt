@@ -34,7 +34,7 @@ import kotlin.math.roundToInt
 const val MAX_CANDIDATS_VOCAUX = 5
 
 /**
- * Les propositions d'un périmètre (groupe × mode × liste) réduites à leurs SONS ([PhonetiqueFr]). La
+ * Les propositions d'un périmètre (groupe × liste) réduites à leurs SONS ([PhonetiqueFr]). La
  * dictée y cherche ce qu'elle a entendu : seuls les noms proposés peuvent en sortir, jamais le texte
  * entendu. Calculé une fois par périmètre, à la première dictée.
  */
@@ -48,15 +48,20 @@ class IndexPhonetique(private val liste: List<SuggestionTaxon>) {
      *  partout). */
     private val mots: Array<String>
 
-    /** Les mots significatifs de chaque proposition, en indices dans [mots]. */
+    /** Les mots significatifs de chaque proposition, en indices dans [mots] ; aucun pour un nom
+     *  scientifique. La dictée écoute du français : mot à mot, les noms scientifiques (les trois quarts
+     *  de « Toutes espèces ») n'apportaient que du bruit (« sera signé » : Anthus cervinus), pour cinq
+     *  fois plus de temps. Ils se reconnaissent au son de leur nom entier. */
     private val motsParNom: Array<IntArray>
 
     init {
         val indices = HashMap<String, Int>()
         val distincts = ArrayList<String>()
-        cles = Array(liste.size) { PhonetiqueFr.cle(liste[it].nom) }
+        val sons = Array(liste.size) { PhonetiqueFr.sons(liste[it].nom) }
+        cles = Array(liste.size) { PhonetiqueFr.cleDe(sons[it]) }
         motsParNom = Array(liste.size) { i ->
-            PhonetiqueFr.motsSignificatifs(liste[i].nom).map { m ->
+            if (liste[i].latin) SANS_MOT
+            else PhonetiqueFr.significatifs(sons[i]).map { m ->
                 indices.getOrPut(m) { distincts.add(m); distincts.lastIndex }
             }.toIntArray()
         }
@@ -95,7 +100,8 @@ class IndexPhonetique(private val liste: List<SuggestionTaxon>) {
      *
      * Une proposition vient par le nom entier (à quelques sons près, selon sa longueur) ou par ses
      * mots : chaque mot dit rapproché du mot du nom qui lui ressemble le plus, ou toute la phrase
-     * rapprochée d'un seul mot du nom (« rouge gorge » de « Rougegorge »). À égalité, le nom dont la
+     * rapprochée d'un seul mot du nom (« rouge gorge » de « Rougegorge ») ; un nom scientifique vient
+     * par le nom entier seulement. À égalité, le nom dont la
      * dictée couvre le plus de mots, puis celui dont elle a dit le premier mot, puis le plus court.
      */
     fun candidats(hypotheses: List<String>, maximum: Int = MAX_CANDIDATS_VOCAUX): List<SuggestionTaxon> {
@@ -116,21 +122,23 @@ class IndexPhonetique(private val liste: List<SuggestionTaxon>) {
             }
             for (i in liste.indices) {
                 val motsNom = motsParNom[i]
-                if (motsNom.isEmpty()) continue
+                if (motsNom.isEmpty() && !liste[i].latin) continue
                 var note = Double.MAX_VALUE
                 val d = distance(k, cles[i], seuil)
                 if (d >= 0) note = d.toDouble()
-                val parMots = if (dits.isEmpty()) 1.0 else dits.indices.sumOf { w ->
-                    min(1.0, motsNom.minOf { ecartsDits[w][it] })
-                } / dits.size
-                val colle = motsNom.minOf { ecartsPhrase[it] }
-                val s = min(parMots, colle)
-                if (s <= ECART_MOTS) note = min(note, NOTE_MOTS + 2 * s)
+                if (motsNom.isNotEmpty()) {
+                    val parMots = if (dits.isEmpty()) 1.0 else dits.indices.sumOf { w ->
+                        min(1.0, motsNom.minOf { ecartsDits[w][it] })
+                    } / dits.size
+                    val colle = motsNom.minOf { ecartsPhrase[it] }
+                    val s = min(parMots, colle)
+                    if (s <= ECART_MOTS) note = min(note, NOTE_MOTS + 2 * s)
+                }
                 if (note == Double.MAX_VALUE) continue
                 val classement = Classement(
                     note = (note * 1000).roundToInt(),
-                    couverture = motsNom.count { couvert[it] }.toDouble() / motsNom.size,
-                    premierDit = couvert[motsNom[0]],
+                    couverture = if (motsNom.isEmpty()) 0.0 else motsNom.count { couvert[it] }.toDouble() / motsNom.size,
+                    premierDit = motsNom.isNotEmpty() && couvert[motsNom[0]],
                     nom = liste[i].nom,
                 )
                 val deja = meilleurParTaxon[liste[i].cdNom]
@@ -152,6 +160,8 @@ class IndexPhonetique(private val liste: List<SuggestionTaxon>) {
     companion object {
         /** Note d'une proposition venue par ses mots : derrière tout nom entier à 3 sons près. */
         private const val NOTE_MOTS = 3.0
+
+        private val SANS_MOT = IntArray(0)
 
         /** Écart moyen des mots au-delà duquel un nom ne ressemble plus à ce qui a été dit. */
         private const val ECART_MOTS = 0.5

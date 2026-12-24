@@ -95,9 +95,9 @@ class SaisieMonoViewModel(
 
     val saisie = SaisieMono(session, config, taxonDepart, additionnels)
 
-    /** Le champ espèce : groupe, mode, texte, propositions (la liste du jeu de données de la série),
-     *  statut TaxRef. */
-    val champ = EtatChampEspece(services, viewModelScope, taxonDepart, ::libelleChampEspeceMono, idDataset = { saisie.idDatasetEffectif() })
+    /** Le champ espèce : groupe (« Toutes espèces » s'il est le dernier choix de la palette ; une série
+     *  reprise garde le sien), texte, propositions (la liste du jeu de données de la série), statut TaxRef. */
+    val champ = EtatChampEspece(services, viewModelScope, taxonDepart.takeUnless { modeleRepris == null && services.preferences.toutesEspeces() }, ::libelleChampEspeceMono, idDataset = { saisie.idDatasetEffectif() })
 
     private val _evenements = Channel<EvenementSaisieMono>(Channel.BUFFERED)
     val evenements = _evenements.receiveAsFlow()
@@ -177,8 +177,8 @@ class SaisieMonoViewModel(
         session.typeSaisieLabel = SaisieMono.LIBELLE
         session.saisieMono = true
         // Le modèle suit le groupe de la palette, choisi dans les réglages ; sur la carte, il garde
-        // celui de la série démarrée.
-        viewModelScope.launch { snapshotFlow { champ.taxon }.collect { if (!modeActif) saisie.choisirTaxon(it) } }
+        // celui de la série démarrée. « Toutes espèces » n'en donne pas : c'est l'espèce choisie qui le fait.
+        viewModelScope.launch { snapshotFlow { champ.taxon }.collect { if (!modeActif && it != null) saisie.choisirTaxon(it) } }
         // Saisie reprise : les détails du relevé de la série, ceux de son dernier « + » (observateurs,
         // date, heures, commentaire, habitat…). La carte n'ouvre plus « Détails » pour les reposer
         // (relecture du 25 novembre 2026) ; une date reprise n'est plus à choisir.
@@ -242,9 +242,7 @@ class SaisieMonoViewModel(
 
     // ─── Réglages ───
 
-    fun choisirTaxon(nouveau: Taxon) = champ.choisirTaxon(nouveau)
-
-    fun basculerNomScientifique(actif: Boolean) = champ.basculerNomScientifique(actif)
+    fun choisirTaxon(nouveau: Taxon?) = champ.choisirTaxon(nouveau)
 
     fun saisir(texte: String) = champ.saisir(texte)
 
@@ -258,10 +256,10 @@ class SaisieMonoViewModel(
     fun choisirSuggestion(suggestion: SuggestionTaxon) {
         champ.poserChoix(suggestion.nom)
         val sci = champ.entrees[suggestion.cdNom]?.sciNom.orEmpty().ifEmpty { suggestion.nom }
-        // En mode « noms scientifiques », le nom choisi EST le nom scientifique.
-        val trouve = TaxRefStatut.Trouve(suggestion.cdNom, sci, if (champ.nomScientifique) null else suggestion.nom)
+        // Choisie par son nom scientifique, l'espèce le garde.
+        val trouve = TaxRefStatut.Trouve(suggestion.cdNom, sci, suggestion.nom.takeUnless { suggestion.latin })
         champ.recherche.poser(trouve, suggestion.nom)
-        saisie.choisirEspece(champ.taxon, trouve.nomFrancais ?: trouve.nomScientifique, trouve.cdNom)
+        saisie.choisirEspece(champ.groupeDe(trouve.cdNom), trouve.nomFrancais ?: trouve.nomScientifique, trouve.cdNom)
         _evenements.trySend(EvenementSaisieMono.FicheSerie)
     }
 
@@ -376,14 +374,14 @@ class SaisieMonoViewModel(
         // Une espèce dont la fiche n'a pas été présentée : les valeurs de la série sont celles d'une autre.
         val sansFiche = saisie.modele.value.cdNom != trouve.cdNom
         // Une autre espèce que celle des valeurs de la série repart des valeurs par défaut.
-        saisie.choisirEspece(champ.taxon, nom, trouve.cdNom)
+        saisie.choisirEspece(champ.groupeDe(trouve.cdNom), nom, trouve.cdNom)
         if (verifierFiche && (sansFiche || saisie.modeleIncomplet())) {
             _evenements.trySend(EvenementSaisieMono.FicheSerie)
             return
         }
         // Une saisie reprise, dont la carte ne s'est pas encore montrée : sur son dernier « + » sans GPS.
         val centre = positionGps() ?: dernierPlus?.takeIf { centreMemorise == null }?.let { LatLon(it.latitude, it.longitude) }
-        ouvrirCarte(nom, trouve.cdNom, champ.taxon, centre)
+        ouvrirCarte(nom, trouve.cdNom, champ.groupeDe(trouve.cdNom), centre)
     }
 
     // ─── Carte ───

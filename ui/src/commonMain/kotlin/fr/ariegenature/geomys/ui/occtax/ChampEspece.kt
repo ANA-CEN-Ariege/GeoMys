@@ -92,6 +92,9 @@ private val VERT_TROUVE = Color(0xFF669900)
 /** android.R.color.holo_orange_dark : nom non reconnu. */
 private val ORANGE_NON_TROUVE = Color(0xFFFF8800)
 
+/** Les noms scientifiques sont en italique, les noms français non : la liste mêle les deux. */
+private fun italiqueSi(latin: Boolean): FontStyle = if (latin) FontStyle.Italic else FontStyle.Normal
+
 /** Le champ espèce : [libelle] rappelle le groupe, les [suggestions] se déroulent dès un caractère,
  *  le micro lance la [dictee] ([onMicro]) ; la [ligne] de statut dit si le nom désigne un taxon, et
  *  donne son nom valide ([nomValide]) quand le serveur le demande, comme le web. Après une dictée non
@@ -193,21 +196,28 @@ private fun ChampEspeceAndroid(
         // Les espèces proches d'une dictée s'ouvrent d'elles-mêmes : le micro ne donne pas le focus au champ.
         if ((focalise || entendu != null) && !fermee && texte.isNotEmpty() && suggestions.isNotEmpty() && zone != null) {
             PopupListeAndroid(zone, suggestions, onFermer = { fermee = true }) { suggestion ->
-                // item_suggestion_taxon : le nom, et dessous en italique le nom scientifique (le
-                // nom français en mode « noms scientifiques »).
+                // item_suggestion_taxon : le nom, et dessous le nom scientifique (le nom français sous
+                // un nom scientifique) ; le nom scientifique est en italique, où qu'il soit.
                 Column(
                     Modifier
                         .fillMaxWidth()
                         .clickable { onChoisir(suggestion) }
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
-                    Text(suggestion.nom, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        suggestion.nom,
+                        fontSize = 16.sp,
+                        fontStyle = italiqueSi(suggestion.latin),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     val secondaire = suggestion.secondaire?.takeIf { it.isNotEmpty() && it != suggestion.toString() }
                     if (secondaire != null) {
                         Text(
                             secondaire,
                             fontSize = 13.sp,
-                            fontStyle = FontStyle.Italic,
+                            fontStyle = italiqueSi(!suggestion.latin),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -297,10 +307,10 @@ private fun ChampEspeceIos(
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(1.dp),
                         ) {
-                            Text(suggestion.nom, fontSize = 16.sp, color = Color.White)
+                            Text(suggestion.nom, fontSize = 16.sp, fontStyle = italiqueSi(suggestion.latin), color = Color.White)
                             val secondaire = suggestion.secondaire
                             if (!secondaire.isNullOrEmpty()) {
-                                Text(secondaire, fontSize = 13.sp, fontStyle = FontStyle.Italic, color = CouleursGeoMys.blanc70)
+                                Text(secondaire, fontSize = 13.sp, fontStyle = italiqueSi(!suggestion.latin), color = CouleursGeoMys.blanc70)
                             }
                         }
                         if (i < suggestions.lastIndex) SeparateurIos()

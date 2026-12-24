@@ -37,20 +37,20 @@ import kotlinx.atomicfu.locks.synchronized
  *  Une seule instance dans l'appli. */
 class TaxRefLocal(private val taxRef: TaxRefCache, private val nomenclatures: NomenclatureCache) {
 
-    /** Propositions d'un périmètre de saisie (groupe + liste + mode d'affichage) : la LISTE
+    /** Propositions d'un périmètre de saisie (groupe, ou toutes les espèces, + liste) : la LISTE
      *  telle qu'elle s'affiche, et l'INDEX par nom normalisé qui sert à la résolution. Les deux
      *  sortent du même calcul, donc proposé ⇔ accepté (règle produit 2026-09-17). */
     private class Propositions(val liste: List<SuggestionTaxon>) {
         /** (clé normalisée, proposition), calculé UNE fois : l'écran s'en sert pour filtrer la
-         *  liste déroulante, la résolution pour retrouver le taxon. Normaliser 46 000 noms deux
-         *  fois — une fois ici, une fois dans l'écran — était l'essentiel du temps de bascule
-         *  vers le mode « noms scientifiques » (terrain 2026-09-17). */
+         *  liste déroulante, la résolution pour retrouver le taxon : normaliser des dizaines de
+         *  milliers de noms coûte cher, une seule fois suffit (terrain 2026-09-17). */
         val normalisees: List<Pair<String, SuggestionTaxon>> =
             liste.map { TaxRefCache.normaliser(TaxRefCache.nettoyerSuffixeArticle(it.nom)) to it }
 
         val index: Map<String, SuggestionTaxon> = LinkedHashMap<String, SuggestionTaxon>().apply {
-            // La liste est déjà ordonnée « nom usuel d'abord » : le premier arrivé gagne la clé,
-            // donc taper un nom partagé par deux taxons désigne le même que la 1ʳᵉ ligne.
+            // La liste est déjà ordonnée « nom usuel d'abord », les noms français avant les noms
+            // scientifiques : le premier arrivé gagne la clé, donc taper un nom partagé par deux
+            // taxons désigne le même que la 1ʳᵉ ligne.
             for ((cle, s) in normalisees) if (cle !in this) put(cle, s)
         }
 
@@ -59,22 +59,22 @@ class TaxRefLocal(private val taxRef: TaxRefCache, private val nomenclatures: No
         val phonetique: IndexPhonetique by lazy { IndexPhonetique(liste) }
     }
 
-    /** (groupe, mode, liste, version du cache) → propositions. Les DERNIÈRES configurations sont
-     *  gardées — basculer « noms scientifiques » ou revenir au groupe précédent est alors
-     *  instantané, là où un mémo à une seule entrée refaisait tout le calcul à chaque aller-retour.
-     *  Le numéro de version du cache est dans la clé : une synchro ou un vidage les périme. LRU
-     *  de 4 entrées, tenue à la main (l'ordre d'accès de LinkedHashMap est propre à la JVM). */
+    /** (groupe, liste, version du cache) → propositions. Les DERNIÈRES configurations sont gardées —
+     *  revenir au groupe précédent est alors instantané, là où un mémo à une seule entrée refaisait
+     *  tout le calcul à chaque aller-retour. Le numéro de version du cache est dans la clé : une
+     *  synchro ou un vidage les périme. LRU de 4 entrées, tenue à la main (l'ordre d'accès de
+     *  LinkedHashMap est propre à la JVM). */
     private val memPropositions = LinkedHashMap<List<Any?>, Propositions>()
     private val verrouPropositions = SynchronizedObject()
 
-    private fun propositions(taxon: Taxon?, scientifique: Boolean, idListeFiltre: Int?): Propositions {
-        val cle = listOf(taxon?.name, scientifique, idListeFiltre, taxRef.versionDonnees)
+    private fun propositions(taxon: Taxon?, idListeFiltre: Int?): Propositions {
+        val cle = listOf(taxon?.name, idListeFiltre, taxRef.versionDonnees)
         // Verrou : l'écran (reconstruction de la liste) et la frappe (résolution) demandent la
         // même configuration en parallèle — sans lui, le calcul serait fait deux fois.
         synchronized(verrouPropositions) {
             // Une entrée lue redevient la plus récente.
             memPropositions.remove(cle)?.let { memPropositions[cle] = it; return it }
-            return Propositions(calculerSuggestions(taxon, scientifique, idListeFiltre))
+            return Propositions(calculerSuggestions(taxon, idListeFiltre))
                 .also {
                     memPropositions[cle] = it
                     while (memPropositions.size > 4) memPropositions.remove(memPropositions.keys.first())
@@ -83,22 +83,16 @@ class TaxRefLocal(private val taxRef: TaxRefCache, private val nomenclatures: No
     }
 
     /**
-     * Résout un nom SAISI dans le périmètre exact des propositions — groupe, liste configurée ET
-     * mode d'affichage.
-     *
-     * Le mode compte (terrain 2026-09-17) : en « noms français », les propositions ne contiennent
-     * que des noms vernaculaires, alors que la résolution acceptait aussi les noms scientifiques
-     * du cache. Sur ce référentiel, 42 256 insectes sur 46 382 n'ont aucun nom français : taper
-     * « Pieris » était accepté (cd_nom 196270) sans avoir jamais été proposé. Les deux ensembles
-     * sont désormais le même.
+     * Résout un nom SAISI, français ou scientifique, dans le périmètre exact des propositions — groupe
+     * ([taxon], null : toutes les espèces) ET liste configurée. Proposé ⇔ accepté : les deux ensembles
+     * sont le même (terrain 2026-09-17).
      */
     fun resoudreDansPropositions(
         nom: String,
         taxon: Taxon?,
-        scientifique: Boolean,
         idListeFiltre: Int?,
     ): SuggestionTaxon? {
-        val index = propositions(taxon, scientifique, idListeFiltre).index
+        val index = propositions(taxon, idListeFiltre).index
         for (cle in taxRef.variantesCle(nom)) index[cle]?.let { return it }
         return null
     }
@@ -108,43 +102,37 @@ class TaxRefLocal(private val taxRef: TaxRefCache, private val nomenclatures: No
     fun resoudreParLeSon(
         nom: String,
         taxon: Taxon?,
-        scientifique: Boolean,
         idListeFiltre: Int?,
         tolerance: Int,
-    ): SuggestionTaxon? = propositions(taxon, scientifique, idListeFiltre).phonetique.memeSon(nom, tolerance)
+    ): SuggestionTaxon? = propositions(taxon, idListeFiltre).phonetique.memeSon(nom, tolerance)
 
     /** Les propositions du périmètre qui ressemblent le plus à une dictée que la résolution n'a pas
      *  reconnue ([hypotheses] de la reconnaissance), à montrer à la place du texte entendu. */
     fun candidatsVocaux(
         hypotheses: List<String>,
         taxon: Taxon?,
-        scientifique: Boolean,
         idListeFiltre: Int?,
-    ): List<SuggestionTaxon> = propositions(taxon, scientifique, idListeFiltre).phonetique.candidats(hypotheses)
+    ): List<SuggestionTaxon> = propositions(taxon, idListeFiltre).phonetique.candidats(hypotheses)
 
     /** Propositions d'un périmètre AVEC leurs clés de recherche déjà normalisées — à donner tel
      *  quel à l'adapter d'autocomplétion, qui n'a donc plus rien à recalculer. */
     fun getPropositionsNormalisees(
         taxon: Taxon?,
-        scientifique: Boolean,
         idListeFiltre: Int? = null,
     ): Pair<List<SuggestionTaxon>, List<Pair<String, SuggestionTaxon>>> =
-        propositions(taxon, scientifique, idListeFiltre).let { it.liste to it.normalisees }
+        propositions(taxon, idListeFiltre).let { it.liste to it.normalisees }
 
-    /** Les cd_nom effectivement PROPOSÉS dans ce périmètre — un taxon du groupe dont aucun nom
-     *  n'est proposé (pas de nom français en mode français) n'en fait pas partie. */
-    fun cdNomsProposes(taxon: Taxon?, scientifique: Boolean, idListeFiltre: Int?): Set<Int> =
-        propositions(taxon, scientifique, idListeFiltre).liste.mapTo(HashSet()) { it.cdNom }
+    /** Les cd_nom effectivement PROPOSÉS dans ce périmètre. */
+    fun cdNomsProposes(taxon: Taxon?, idListeFiltre: Int?): Set<Int> =
+        propositions(taxon, idListeFiltre).liste.mapTo(HashSet()) { it.cdNom }
 
     fun getSuggestionsTaxon(
         taxon: Taxon?,
-        scientifique: Boolean,
         idListeFiltre: Int? = null,
-    ): List<SuggestionTaxon> = propositions(taxon, scientifique, idListeFiltre).liste
+    ): List<SuggestionTaxon> = propositions(taxon, idListeFiltre).liste
 
     private fun calculerSuggestions(
         taxon: Taxon?,
-        scientifique: Boolean,
         idListeFiltre: Int? = null,
     ): List<SuggestionTaxon> {
         val groupes2 = taxRef.tousLesGroupes()
@@ -164,24 +152,8 @@ class TaxRefLocal(private val taxRef: TaxRefCache, private val nomenclatures: No
         fun suggestionsPour(cdNomsBrut: Collection<Int>): List<SuggestionTaxon> {
             val cdNoms = if (cdNomsDansListe == null) cdNomsBrut
                          else cdNomsBrut.filter { it in cdNomsDansListe }
-            if (scientifique) {
-                // Une ligne par TAXON, pas par nom : deux taxons homonymes (un genre d'insecte
-                // et un genre de plante portent « Solenopsis ») sont deux propositions
-                // distinctes, départagées à l'œil par le nom français affiché en dessous.
-                return cdNoms.asSequence()
-                    .mapNotNull { cd ->
-                        val s = parCdNom[cd]?.sciNom?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                        SuggestionTaxon(s, cd, vernsParCdNom[cd]?.firstOrNull())
-                    }
-                    .distinct()
-                    .sortedWith(compareBy({ it.nom }, { it.cdNom }))
-                    .toList()
-            }
-            // Vernaculaire : UNIQUEMENT les noms français. Pas de repli sur le nom scientifique —
-            // le mode français ne doit proposer que des noms français (décision produit). Un taxon
-            // sans nom vernaculaire n'apparaît donc pas ici : il faut activer « Noms scientifiques »
-            // pour le trouver. (Avant : repli sciNom, qui polluait le mode français sur les
-            // référentiels à faible couverture vernaculaire — cf. liste « Saisie Occtax » CEN PdL.)
+            // Les noms français, puis les noms scientifiques, dans le même champ (ticket n° 4) : un taxon
+            // sans nom français se trouve sans rien basculer.
             //
             // Un nom porté par PLUSIEURS taxons du périmètre donne PLUSIEURS propositions — une
             // par taxon — au lieu d'une seule tranchée par une heuristique : le nom scientifique
@@ -193,20 +165,39 @@ class TaxRefLocal(private val taxRef: TaxRefCache, private val nomenclatures: No
             for (cd in cdNoms) {
                 vernsParCdNom[cd]?.forEachIndexed { rang, nom -> lignes.add(Triple(nom, rang, cd)) }
             }
-            return lignes.asSequence()
+            val francais = lignes.asSequence()
                 .distinctBy { it.first to it.third }
                 .sortedWith(compareBy({ it.first }, { it.second }, { it.third }))
                 .map { (nom, _, cd) -> SuggestionTaxon(nom, cd, parCdNom[cd]?.sciNom) }
                 .toList()
+            // Une ligne par TAXON, pas par nom : deux taxons homonymes (un genre d'insecte et un genre
+            // de plante portent « Solenopsis ») sont deux propositions distinctes, départagées à l'œil
+            // par le nom français affiché en dessous. Un taxon dont un nom français EST le nom
+            // scientifique n'a que la ligne française.
+            val latins = cdNoms.asSequence()
+                .mapNotNull { cd ->
+                    val s = parCdNom[cd]?.sciNom?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                    val verns = vernsParCdNom[cd].orEmpty()
+                    if (verns.any { it.equals(s, ignoreCase = true) }) null
+                    else SuggestionTaxon(s, cd, verns.firstOrNull(), latin = true)
+                }
+                .distinct()
+                .sortedWith(compareBy({ it.nom }, { it.cdNom }))
+                .toList()
+            return francais + latins
+        }
+
+        // Toutes espèces (ticket n° 4) : les taxons de tous les groupes de la palette, dont chacun donne
+        // son groupe à l'espèce choisie ([TaxRefCache.groupeDe]). Sans index, la palette est vide aussi.
+        if (taxon == null) {
+            return suggestionsPour(Taxon.entries.flatMapTo(HashSet()) { taxRef.indexParTaxon(it).orEmpty() })
         }
 
         // Fast-path : index pré-calculé Taxon → cdNoms (construit lors de la synchro).
-        if (taxon != null) {
-            val cdNoms = taxRef.indexParTaxon(taxon)
-            if (!cdNoms.isNullOrEmpty()) {
-                val res = suggestionsPour(cdNoms)
-                if (res.isNotEmpty()) return res
-            }
+        val index = taxRef.indexParTaxon(taxon)
+        if (!index.isNullOrEmpty()) {
+            val res = suggestionsPour(index)
+            if (res.isNotEmpty()) return res
         }
 
         fun filtrerParGroup2(ensemble: Set<String>): List<SuggestionTaxon> {

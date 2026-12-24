@@ -100,13 +100,13 @@ class VersionApresEcritureGroupesTest {
         // 1ᵉʳ appel : le mémo de TaxRefLocal retient ce résultat pour la configuration OISEAU.
         assertEquals(
             listOf("Muscicapa striata"),
-            taxRefLocal.getSuggestionsTaxon(Taxon.OISEAU, scientifique = true).map { it.nom })
+            taxRefLocal.getSuggestionsTaxon(Taxon.OISEAU).map { it.nom })
 
         // Le second oiseau rejoint le groupe — comme le ferait un rattachement corrigé à la synchro.
         taxRef.ajouterGroupes(mapOf(3764 to "Oiseaux"))
 
         assertEquals(
             listOf("Muscicapa striata", "Parus major"),
-            taxRefLocal.getSuggestionsTaxon(Taxon.OISEAU, scientifique = true).map { it.nom }, "les propositions doivent être recalculées après une écriture des groupes")
+            taxRefLocal.getSuggestionsTaxon(Taxon.OISEAU).map { it.nom }, "les propositions doivent être recalculées après une écriture des groupes")
     }
 }

@@ -23,6 +23,7 @@
 package fr.ariegenature.geomys
 
 import com.russhwolf.settings.MapSettings
+import fr.ariegenature.geomys.model.Taxon
 import fr.ariegenature.geomys.network.TaxRefService
 import fr.ariegenature.geomys.network.TaxRefStatut
 import fr.ariegenature.geomys.store.NomenclatureCache
@@ -64,6 +65,8 @@ class TaxRefServiceVoixTest {
             listOf("Rougegorge familier" to 4001, "Tichodrome échelette" to 4494, "Bombus lucorum" to 240)
                 .associate { (nom, cd) -> TaxRefCache.normaliser(nom) to TaxRefEntry(cd, nom, nom) }
         )
+        // Sans groupe (« Toutes espèces »), le périmètre est celui de tous les groupes.
+        taxRef.setIndexParTaxon(mapOf(Taxon.OISEAU to listOf(4001, 4494), Taxon.INSECTE to listOf(240)))
     }
 
     @Test

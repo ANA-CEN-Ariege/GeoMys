@@ -26,6 +26,7 @@ import fr.ariegenature.geomys.model.Taxon
 import fr.ariegenature.geomys.store.SuggestionTaxon
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /** [vocabulaireDictee], et les petites règles de la palette des groupes. */
 class VocabulaireDicteeTest {
@@ -65,7 +66,23 @@ class VocabulaireDicteeTest {
         assertEquals(Taxon.PLANTE, groupeDeDepart(Taxon.PLANTE, listOf(Taxon.OISEAU, Taxon.PLANTE)))
         assertEquals(Taxon.OISEAU, groupeDeDepart(Taxon.FONGE, listOf(Taxon.OISEAU, Taxon.PLANTE)))
         assertEquals(Taxon.FONGE, groupeDeDepart(Taxon.FONGE, emptyList()))
-        assertEquals("Espèce observée (Autres invertébrés)", libelleChampEspece(Taxon.INVERTEBRES, false))
-        assertEquals("Nom scientifique (Amphibiens)", libelleChampEspece(Taxon.BATRACIEN, true))
+        assertEquals("Espèce observée (Autres invertébrés)", libelleChampEspece(Taxon.INVERTEBRES))
+        assertEquals("Espèce observée (Toutes espèces)", libelleChampEspece(null))
+    }
+
+    @Test
+    fun la_palette_part_de_toutes_les_especes_quels_que_soient_ses_groupes() {
+        assertNull(groupeDeDepart(null, listOf(Taxon.OISEAU, Taxon.PLANTE)))
+        assertNull(groupeDeDepart(null, emptyList()))
+    }
+
+    /** La dictée écoute du français : les noms scientifiques de la liste ne lui sont pas soufflés. */
+    @Test
+    fun les_noms_scientifiques_ne_sont_souffles_que_faute_de_nom_francais() {
+        val latin = SuggestionTaxon("Picus viridis", 2, "Pic vert", latin = true)
+        val melees = listOf(SuggestionTaxon("Pic vert", 2, "Picus viridis"), latin)
+        assertEquals(listOf("Pic vert"), vocabulaireDictee(melees))
+        assertEquals(listOf("Pic vert"), nomsModeleDictee(melees))
+        assertEquals(listOf("Picus viridis"), vocabulaireDictee(listOf(latin)))
     }
 }

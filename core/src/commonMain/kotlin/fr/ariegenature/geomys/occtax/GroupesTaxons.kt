@@ -47,13 +47,16 @@ val Taxon.nomGroupe: String
         Taxon.PLANTE -> "Plantes"
     }
 
-/** Libellé du champ espèce : le champ n'accepte que les espèces du groupe choisi. */
-fun libelleChampEspece(taxon: Taxon, scientifique: Boolean): String =
-    if (scientifique) "Nom scientifique (${taxon.nomGroupe})" else "Espèce observée (${taxon.nomGroupe})"
+/** Le bouton de la palette qui ne choisit pas de groupe (ticket n° 4) : le champ propose alors les
+ *  espèces de tous les groupes. */
+const val TOUTES_ESPECES = "Toutes espèces"
+
+/** Libellé du champ espèce : le champ n'accepte que les espèces du groupe choisi ([taxon] null : de
+ *  tous les groupes). */
+fun libelleChampEspece(taxon: Taxon?): String = "Espèce observée (${taxon?.nomGroupe ?: TOUTES_ESPECES})"
 
 /** Libellé du champ espèce de la saisie mono-taxon. */
-fun libelleChampEspeceMono(taxon: Taxon, scientifique: Boolean): String =
-    if (scientifique) "Nom scientifique (${taxon.nomGroupe})" else "Espèce (${taxon.nomGroupe})"
+fun libelleChampEspeceMono(taxon: Taxon?): String = "Espèce (${taxon?.nomGroupe ?: TOUTES_ESPECES})"
 
 /** Nom du groupe au singulier : l'espèce d'une observation mono-taxon qui n'en nomme pas. */
 val Taxon.nomSingulier: String
@@ -75,7 +78,7 @@ val Taxon.nomSingulier: String
 fun TaxRefCache.groupesNonVides(idListeFiltre: Int?): List<Taxon> =
     ORDRE_PALETTE.filter { !indexParTaxon(it, idListeFiltre).isNullOrEmpty() }
 
-/** Groupe de départ de la palette : [voulu] s'il y a un bouton, sinon le premier bouton (ou
- *  [voulu], s'il n'y en a aucun). */
-fun groupeDeDepart(voulu: Taxon, groupes: List<Taxon>): Taxon =
-    if (voulu in groupes) voulu else groupes.firstOrNull() ?: voulu
+/** Groupe de départ de la palette : [voulu] s'il y a un bouton (null : « Toutes espèces », qui y est
+ *  toujours), sinon le premier groupe (ou [voulu], s'il n'y en a aucun). */
+fun groupeDeDepart(voulu: Taxon?, groupes: List<Taxon>): Taxon? =
+    if (voulu == null || voulu in groupes) voulu else groupes.firstOrNull() ?: voulu

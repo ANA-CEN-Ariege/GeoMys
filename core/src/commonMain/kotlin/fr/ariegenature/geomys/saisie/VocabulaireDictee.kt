@@ -29,13 +29,18 @@ import fr.ariegenature.geomys.store.TaxRefCache
  *  reconnaissance sans l'orienter vers grand-chose. */
 const val MAX_VOCABULAIRE_DICTEE = 200
 
+/** Les propositions que la dictée, qui écoute du français, s'attend à entendre : les noms français,
+ *  depuis que les noms scientifiques sont dans la même liste ; ceux-ci s'il n'y a qu'eux. */
+private fun aDicter(propositions: List<SuggestionTaxon>): List<SuggestionTaxon> =
+    propositions.filterNot { it.latin }.ifEmpty { propositions }
+
 /** Les noms que la reconnaissance doit s'attendre à entendre : les espèces proposables ici, sans
  *  doublon, quand elles tiennent en [maximum] ; au-delà, leurs PREMIERS MOTS (« Fauvette »,
  *  « Pic »…), les plus répandus d'abord — c'est le mot que la reconnaissance écorche le plus. */
 fun vocabulaireDictee(propositions: List<SuggestionTaxon>, maximum: Int = MAX_VOCABULAIRE_DICTEE): List<String> {
     val vus = HashSet<String>()
     val noms = ArrayList<String>()
-    for (s in propositions) {
+    for (s in aDicter(propositions)) {
         val nom = TaxRefCache.nettoyerSuffixeArticle(s.nom)
         if (nom.isNotEmpty() && vus.add(nom)) noms.add(nom)
     }
@@ -51,7 +56,7 @@ const val MAX_NOMS_MODELE_DICTEE = 5000
  *  noms ([maximum]), ou aucun. */
 fun nomsModeleDictee(propositions: List<SuggestionTaxon>, maximum: Int = MAX_NOMS_MODELE_DICTEE): List<String> {
     val noms = LinkedHashSet<String>()
-    for (s in propositions) {
+    for (s in aDicter(propositions)) {
         val nom = TaxRefCache.nettoyerSuffixeArticle(s.nom)
         if (nom.isNotEmpty()) noms.add(nom)
         if (noms.size > maximum) return emptyList()
@@ -64,7 +69,7 @@ fun nomsModeleDictee(propositions: List<SuggestionTaxon>, maximum: Int = MAX_NOM
 fun premiersMots(noms: List<String>, maximum: Int): List<String> {
     val comptes = HashMap<String, Int>()
     for (nom in noms) {
-        val premier = nom.split(Regex("[^\\p{L}\\p{N}]+")).firstOrNull { it.isNotEmpty() } ?: continue
+        val premier = motDepuis(nom)?.let(nom::substring) ?: continue
         if (premier.length < 3) continue
         comptes[premier] = (comptes[premier] ?: 0) + 1
     }

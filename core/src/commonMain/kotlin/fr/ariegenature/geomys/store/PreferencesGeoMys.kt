@@ -40,21 +40,18 @@ enum class ModeSaisie {
 class PreferencesGeoMys(private val prefs: Settings) {
 
     /** Dernier groupe taxonomique choisi sur les écrans de saisie (`saisie_dernier_taxon`, nom de
-     *  l'énumération), ou null. */
+     *  l'énumération), ou null : aucun, ou « Toutes espèces » ([toutesEspeces]). */
     fun dernierTaxon(): Taxon? {
         val nom = prefs.getStringOrNull(CLE_DERNIER_TAXON) ?: return null
         return runCatching { Taxon.valueOf(nom) }.getOrNull()
     }
 
-    fun memoiserTaxon(taxon: Taxon) {
-        prefs.putString(CLE_DERNIER_TAXON, taxon.name)
-    }
+    /** Le dernier choix de la palette est « Toutes espèces » (ticket n° 4). */
+    fun toutesEspeces(): Boolean = prefs.getStringOrNull(CLE_DERNIER_TAXON) == TOUTES
 
-    /** Interrupteur « noms scientifiques » des écrans de saisie (`saisie_nom_sci`). */
-    fun rechercheNomSci(): Boolean = prefs.getBoolean(CLE_NOM_SCI, false)
-
-    fun memoiserNomSci(actif: Boolean) {
-        prefs.putBoolean(CLE_NOM_SCI, actif)
+    /** Le choix de la palette pour la prochaine saisie ; null : « Toutes espèces ». */
+    fun memoiserTaxon(taxon: Taxon?) {
+        prefs.putString(CLE_DERNIER_TAXON, taxon?.name ?: TOUTES)
     }
 
     /** Fond de carte choisi (`fond_carte`) : nom du fond en ligne, ou `mbtiles:<fichier>` pour une
@@ -85,7 +82,10 @@ class PreferencesGeoMys(private val prefs: Settings) {
     private companion object {
         const val CLE_MODE = "mode_saisie"
         const val CLE_DERNIER_TAXON = "saisie_dernier_taxon"
-        const val CLE_NOM_SCI = "saisie_nom_sci"
+
+        /** « Toutes espèces », à la place du nom d'un groupe : une version de l'application qui ne le
+         *  connaît pas lit alors « aucun groupe ». */
+        private const val TOUTES = "TOUTES"
         const val CLE_FOND = "fond_carte"
     }
 }

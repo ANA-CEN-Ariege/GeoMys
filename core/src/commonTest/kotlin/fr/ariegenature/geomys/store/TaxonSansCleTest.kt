@@ -124,13 +124,12 @@ class TaxonSansCleTest {
     }
 
     @Test
-    fun il_redevient_proposable_dans_les_deux_modes() {
+    fun il_redevient_proposable_par_ses_deux_noms() {
         taxRef.ajouterSciNoms(mapOf(papillon to "Pieris", plante to "Pieris"))
-        val fr = taxRefLocal.getSuggestionsTaxon(Taxon.PLANTE, scientifique = false, idListeFiltre = 100)
-        assertEquals(plante, fr.first { it.nom == "Piéris" }.cdNom)
-        assertEquals("Pieris", fr.first { it.nom == "Piéris" }.secondaire)
-        val sci = taxRefLocal.getSuggestionsTaxon(Taxon.PLANTE, scientifique = true, idListeFiltre = 100)
-        assertEquals(plante, sci.first { it.nom == "Pieris" }.cdNom)
+        val proposes = taxRefLocal.getSuggestionsTaxon(Taxon.PLANTE, idListeFiltre = 100)
+        assertEquals(plante, proposes.first { it.nom == "Piéris" }.cdNom)
+        assertEquals("Pieris", proposes.first { it.nom == "Piéris" }.secondaire)
+        assertEquals(plante, proposes.first { it.nom == "Pieris" }.cdNom)
     }
 
     @Test

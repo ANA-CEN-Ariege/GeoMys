@@ -39,11 +39,19 @@ object PhonetiqueFr {
 
     /** Clé d'un nom entier : chaque mot réduit à ses sons, puis collés. « Rouge-gorge » et « rouge
      *  gorge » donnent la même clé, comme « pic épeiche » et « pic et pêche ». */
-    fun cle(texte: String): String = decouper(texte).joinToString("") { son(it) }
+    fun cle(texte: String): String = cleDe(sons(texte))
+
+    /** Les sons de chaque mot de [texte], d'où sortent sa clé ([cleDe]) et ses mots significatifs
+     *  ([significatifs]) sans le découper deux fois. */
+    fun sons(texte: String): List<String> = decouper(texte).map { son(it) }
+
+    fun cleDe(sons: List<String>): String = sons.joinToString("")
+
+    fun significatifs(sons: List<String>): List<String> = sons.filter { it.length >= 2 }
 
     /** Sons des mots qui PORTENT le nom (deux sons au moins) : « pic » dans « Pic épeiche ». Les
      *  miettes (« et », « à ») n'y sont pas : elles rapprocheraient n'importe quoi de n'importe quoi. */
-    fun motsSignificatifs(texte: String): List<String> = decouper(texte).map { son(it) }.filter { it.length >= 2 }
+    fun motsSignificatifs(texte: String): List<String> = significatifs(sons(texte))
 
     /** Réduction d'UN mot (minuscules, sans accents) à ses sons. Les règles sont lues de gauche à
      *  droite, chacune consommant ce qu'elle reconnaît, jamais ce qu'elle vient de produire : le « x »
@@ -134,14 +142,20 @@ object PhonetiqueFr {
      *  (« Pic », « Martinet noir »). */
     private const val FINALES_MUETTES = "stdxzpg"
 
-    /** Mots du nom, sans accents ni ponctuation (le suffixe d'article de l'INPN retiré). */
+    /** Mots du nom, sans accents ni ponctuation (le suffixe d'article de l'INPN retiré). Caractère par
+     *  caractère : les expressions régulières, recompilées pour chacun des 130 000 noms de « Toutes
+     *  espèces », demandaient 20 secondes à la première dictée sur un Galaxy S22. */
     private fun decouper(texte: String): List<String> {
-        val brut = TaxRefCache.nettoyerSuffixeArticle(texte)
-            .replace("œ", "oe").replace("Œ", "oe")
-            .replace("æ", "ae").replace("Æ", "ae")
-            .replace('ç', 's').replace('Ç', 's')
-            .replace(Regex("[éèêëÉÈÊË]"), E_ACCENTUE.toString())
-        return TaxRefCache.normaliser(brut).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        val nom = TaxRefCache.nettoyerSuffixeArticle(texte)
+        val brut = StringBuilder(nom.length + 2)
+        for (c in nom) when (c) {
+            'œ', 'Œ' -> brut.append("oe")
+            'æ', 'Æ' -> brut.append("ae")
+            'ç', 'Ç' -> brut.append('s')
+            'é', 'è', 'ê', 'ë', 'É', 'È', 'Ê', 'Ë' -> brut.append(E_ACCENTUE)
+            else -> brut.append(c)
+        }
+        return motsDe(TaxRefCache.normaliser(brut.toString()))
     }
 
     /** Un son répété ne s'entend qu'une fois : « bécasse » s'entend « békas ». */
@@ -151,3 +165,29 @@ object PhonetiqueFr {
         return out.toString()
     }
 }
+
+/** Les mots de [texte] : ses suites de lettres et de chiffres. */
+internal fun motsDe(texte: String): List<String> {
+    val mots = ArrayList<String>()
+    var i = 0
+    while (i < texte.length) {
+        val mot = motDepuis(texte, i) ?: break
+        mots.add(texte.substring(mot.first, mot.last + 1))
+        i = mot.last + 1
+    }
+    return mots
+}
+
+/** Le premier mot de [texte] à partir de [debut], null s'il n'y en a plus. */
+internal fun motDepuis(texte: String, debut: Int = 0): IntRange? {
+    var i = debut
+    while (i < texte.length && !estDansUnMot(texte[i])) i++
+    if (i == texte.length) return null
+    var fin = i
+    while (fin + 1 < texte.length && estDansUnMot(texte[fin + 1])) fin++
+    return i..fin
+}
+
+private fun estDansUnMot(c: Char): Boolean = c.isLetterOrDigit() ||
+    // « ² », « ½ », « Ⅳ » : des nombres aussi (\p{N}).
+    c.code > 127 && (c.category == CharCategory.OTHER_NUMBER || c.category == CharCategory.LETTER_NUMBER)

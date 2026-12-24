@@ -25,6 +25,7 @@ package fr.ariegenature.geomys
 import com.russhwolf.settings.MapSettings
 import fr.ariegenature.geomys.model.Taxon
 import fr.ariegenature.geomys.store.NomenclatureCache
+import fr.ariegenature.geomys.store.SuggestionTaxon
 import fr.ariegenature.geomys.store.TaxRefCache
 import fr.ariegenature.geomys.store.TaxRefEntry
 import fr.ariegenature.geomys.util.uuidAleatoire
@@ -90,7 +91,7 @@ class SuggestionPorteSonCdNomTest {
 
     @Test
     fun la_suggestion_designe_le_taxon_dont_c_est_le_nom_usuel_pas_celui_qui_detient_la_cle() {
-        val suggestions = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique = false, idListeFiltre = liste)
+        val suggestions = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, idListeFiltre = liste)
         val bousier = suggestions.first { it.nom == "Bousier rhinocéros" }
         // Le rang départage : 1ᵉʳ nom de Copris lunaris, 2ᵉ d'Odonteus armiger.
         assertEquals(10813, bousier.cdNom)
@@ -104,7 +105,7 @@ class SuggestionPorteSonCdNomTest {
         // Décision produit 2026-09-17 : plutôt qu'une ligne unique tranchée par une heuristique,
         // l'utilisateur voit les deux taxons et choisit — le nom scientifique affiché sous le nom
         // français rend le choix lisible.
-        val suggestions = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique = false, idListeFiltre = liste)
+        val suggestions = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, idListeFiltre = liste)
         val bousiers = suggestions.filter { it.nom == "Bousier rhinocéros" }
         assertEquals(2, bousiers.size)
         assertEquals(listOf(10813, 10534), bousiers.map { it.cdNom })
@@ -113,25 +114,39 @@ class SuggestionPorteSonCdNomTest {
     }
 
     @Test
-    fun le_nom_scientifique_accompagne_chaque_proposition_et_inversement_en_mode_sci() {
-        val fr = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique = false, idListeFiltre = liste)
-        assertEquals("Papilio machaon", fr.first { it.cdNom == 54468 }.secondaire)
-        val sci = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique = true, idListeFiltre = liste)
-        assertEquals("Machaon", sci.first { it.cdNom == 54468 }.secondaire)
+    fun le_nom_scientifique_accompagne_un_nom_francais_et_inversement() {
+        val machaon = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, idListeFiltre = liste).filter { it.cdNom == 54468 }
+        assertEquals(
+            listOf(
+                SuggestionTaxon("Machaon", 54468, "Papilio machaon"),
+                SuggestionTaxon("Papilio machaon", 54468, "Machaon", latin = true),
+            ),
+            machaon,
+        )
     }
 
     @Test
     fun le_texte_affiche_reste_le_nom_choisi() {
         // toString() pilote l'affichage dans la liste ET le texte recopié dans le champ.
-        val suggestions = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique = false, idListeFiltre = liste)
+        val suggestions = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, idListeFiltre = liste)
         assertEquals("Machaon", suggestions.first { it.cdNom == 54468 }.toString())
     }
 
     @Test
-    fun le_mode_scientifique_propose_les_noms_scientifiques_avec_leur_cd_nom() {
-        val suggestions = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique = true, idListeFiltre = liste)
+    fun les_noms_francais_viennent_avant_les_noms_scientifiques() {
+        val suggestions = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, idListeFiltre = liste)
+        assertEquals(listOf("Copris lunaris", "Odonteus armiger", "Papilio machaon"), suggestions.takeLast(3).map { it.nom })
+        assertEquals(suggestions.size - 3, suggestions.count { !it.latin })
         assertEquals(10813, suggestions.first { it.nom == "Copris lunaris" }.cdNom)
-        assertTrue(suggestions.none { it.nom == "Bousier rhinocéros" })
+    }
+
+    /** Dans TaxRef, « Acacia » est un nom français et le nom scientifique du même taxon (188680) : une
+     *  seule ligne. */
+    @Test
+    fun un_nom_francais_identique_au_nom_scientifique_ne_fait_qu_une_ligne() {
+        taxRef.ajouterVerns(mapOf(54468 to listOf("Machaon", "papilio machaon")))
+        val lignes = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, idListeFiltre = liste).filter { it.cdNom == 54468 }
+        assertEquals(listOf("Machaon", "papilio machaon"), lignes.map { it.nom })
     }
 
     @Test
@@ -139,7 +154,7 @@ class SuggestionPorteSonCdNomTest {
         taxRef.ajouterListesParCdNom(
             mapOf(10534 to listOf(liste), 10813 to listOf(999), 54468 to listOf(liste))
         )
-        val suggestions = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique = false, idListeFiltre = liste)
+        val suggestions = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, idListeFiltre = liste)
         // Copris lunaris n'est plus dans la liste : le nom revient à l'armiger, seul restant.
         assertEquals(10534, suggestions.first { it.nom == "Bousier rhinocéros" }.cdNom)
         assertTrue(suggestions.none { it.cdNom == 10813 })
@@ -148,7 +163,7 @@ class SuggestionPorteSonCdNomTest {
     @Test
     fun toutes_les_propositions_designent_un_taxon_du_groupe_et_de_la_liste() {
         val autorises = taxRef.indexParTaxon(Taxon.INSECTE, liste).orEmpty().toSet()
-        taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique = false, idListeFiltre = liste)
+        taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, idListeFiltre = liste)
             .forEach { assertTrue(it.cdNom in autorises, "« ${it.nom} » → ${it.cdNom} hors périmètre") }
     }
 

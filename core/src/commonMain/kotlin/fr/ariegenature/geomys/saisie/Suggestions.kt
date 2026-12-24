@@ -25,21 +25,49 @@ package fr.ariegenature.geomys.saisie
 
 import fr.ariegenature.geomys.store.TaxRefCache
 
-/** Filtre d'autocomplétion des espèces, insensible aux accents et à la casse : les suggestions
- *  qui COMMENCENT par la requête d'abord, puis celles qui la CONTIENNENT, chacune dans l'ordre de
- *  la liste. [normalises] porte les clés normalisées (TaxRefCache.normaliser) PRÉCALCULÉES une
- *  fois, hors du fil de l'interface : la liste compte de 15 000 à 50 000 noms. Requête vide → la
- *  liste entière, [tous]. */
+/** Filtre d'autocomplétion des espèces, insensible aux accents et à la casse. Dans l'ordre : les noms
+ *  qui COMMENCENT par la requête ; ceux dont des mots, le premier compris, commencent par ses mots
+ *  (« pou ve » pour « Pouillot véloce », ticket n° 4) ; ceux où ces mots viennent plus loin (« paon nui »
+ *  pour « Grand Paon de nuit ») ; ceux qui CONTIENNENT la requête ; chacun dans l'ordre de la liste. Les
+ *  mots de la requête sont cherchés dans leur ordre, sans devoir se suivre. [normalises] porte les clés
+ *  normalisées (TaxRefCache.normaliser) PRÉCALCULÉES une fois, hors du fil de l'interface : la liste
+ *  compte jusqu'à 130 000 noms. Requête vide → la liste entière, [tous]. */
 fun <T> filtrerSuggestions(normalises: List<Pair<String, T>>, tous: List<T>, requete: String?): List<T> {
     if (requete.isNullOrEmpty()) return tous
     val q = TaxRefCache.normaliser(requete)
+    val mots = q.split(' ', '-', '\'', '’').filter { it.isNotEmpty() }
     val commencent = ArrayList<T>()
+    val desLeDebut = ArrayList<T>()
+    val plusLoin = ArrayList<T>()
     val contiennent = ArrayList<T>()
     for ((cle, item) in normalises) {
-        when {
-            cle.startsWith(q) -> commencent.add(item)
-            cle.contains(q) -> contiennent.add(item)
+        if (cle.startsWith(q)) {
+            commencent.add(item)
+            continue
+        }
+        // Un nom sans le premier mot de la requête n'a ni la requête ni ses débuts de mots : c'est le cas
+        // de presque tous, à chaque frappe.
+        if (mots.isNotEmpty() && !cle.contains(mots[0])) continue
+        when (debutsDeMots(cle, mots)) {
+            -1 -> if (cle.contains(q)) contiennent.add(item)
+            0 -> desLeDebut.add(item)
+            else -> plusLoin.add(item)
         }
     }
-    return commencent + contiennent
+    return commencent + desLeDebut + plusLoin + contiennent
+}
+
+/** Où commence, dans [cle], le mot que commence le premier des [mots], si chacun commence un mot de
+ *  [cle], dans leur ordre ; -1 sinon. */
+private fun debutsDeMots(cle: String, mots: List<String>): Int {
+    var trouves = 0
+    var premier = -1
+    for (i in cle.indices) {
+        if (trouves == mots.size) break
+        if (i > 0 && cle[i - 1].isLetterOrDigit()) continue
+        if (!cle.startsWith(mots[trouves], i)) continue
+        if (trouves == 0) premier = i
+        trouves++
+    }
+    return if (mots.isNotEmpty() && trouves == mots.size) premier else -1
 }

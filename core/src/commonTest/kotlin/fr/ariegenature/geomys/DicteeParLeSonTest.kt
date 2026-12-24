@@ -83,8 +83,8 @@ class DicteeParLeSonTest {
         taxRef.setIndexParTaxon(especes.groupBy({ it.taxon }, { it.cdNom }))
     }
 
-    private fun dicter(vararg hypotheses: String, scientifique: Boolean = false) = runBlocking {
-        taxRefService.rechercherParmiCandidats(hypotheses.toList(), Taxon.OISEAU, idListe = null, scientifique = scientifique).first
+    private fun dicter(vararg hypotheses: String) = runBlocking {
+        taxRefService.rechercherParmiCandidats(hypotheses.toList(), Taxon.OISEAU, idListe = null).first
     }
 
     @Test
@@ -103,15 +103,18 @@ class DicteeParLeSonTest {
     @Test
     fun ce_qui_ne_ressemble_assez_a_rien_n_est_pas_reconnu_mais_amene_les_especes_proches() {
         assertEquals(TaxRefStatut.NonTrouve, dicter("psychorame"))
-        val proches = taxRefLocal.candidatsVocaux(listOf("psychorame"), Taxon.OISEAU, scientifique = false, idListeFiltre = null)
+        val proches = taxRefLocal.candidatsVocaux(listOf("psychorame"), Taxon.OISEAU, idListeFiltre = null)
         assertEquals("Tichodrome échelette", proches.first().nom)
         assertTrue(proches.none { it.cdNom == 900002 }, "l'insecte au même son n'est pas proposé chez les oiseaux : $proches")
     }
 
     @Test
-    fun en_noms_scientifiques_seuls_les_noms_scientifiques_sont_proches() {
-        val proches = taxRefLocal.candidatsVocaux(listOf("tichodrome"), Taxon.OISEAU, scientifique = true, idListeFiltre = null)
-        assertEquals("Tichodroma muraria", proches.first().nom)
-        assertTrue(proches.all { p -> especes.any { it.sciNom == p.nom } }, "$proches")
+    fun un_nom_scientifique_dicte_est_reconnu_aussi() {
+        assertEquals(4494, (dicter("tichodroma muraria") as TaxRefStatut.Trouve).cdNom)
+        val proches = taxRefLocal.candidatsVocaux(listOf("filoscopus colibita"), Taxon.OISEAU, idListeFiltre = null)
+        assertEquals("Phylloscopus collybita", proches.first().nom, "au son de son nom entier")
+        // Mot à mot, les noms français seuls : l'espèce vient par le sien.
+        val parMot = taxRefLocal.candidatsVocaux(listOf("tichodrome"), Taxon.OISEAU, idListeFiltre = null)
+        assertEquals(listOf("Tichodrome échelette"), parMot.map { it.nom })
     }
 }

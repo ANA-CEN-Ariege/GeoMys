@@ -1443,3 +1443,17 @@ Ticket n° 3 : les Paramètres ne gardaient qu'un observateur par défaut ; une 
 - Le déterminateur reste l'utilisateur connecté.
 - **Tests** : `GeoNatureConfigTest`, `ReglesSelectionOcctaxTest`, `ReleveEnCoursTest`, `SaisieMonoTest`, `NouvelleVisiteTest`, `FormulairesOccHabTest`, `SelectionsObligatoiresTest`, `JeuxPersonnelsTest`. Suites passées : `core` (1 300) et `ui` (203).
 - **Essayé sur un Galaxy S22 (Android 16, debug, 24 décembre)** : un second observateur ajouté dans les Paramètres, puis retiré ; les deux repris dans les détails d'un nouveau relevé et dans une visite de Chronoventaire ; l'observateur d'une première station OccHab rempli (son nom n'a pas été relevé). Rien n'a été enregistré ni envoyé pendant ces essais. Pas compilé ni essayé pour iPhone.
+
+## 101. Choix de l'espèce : un seul champ, toutes espèces, par débuts de mots (24 décembre)
+
+Ticket n° 4 : il fallait choisir un groupe, puis dire si l'on cherchait en français ou en latin, avant de taper un nom. Pas encore publié.
+
+- **« Toutes espèces »**, premier bouton de la palette des groupes, en multi-taxons et en mono-taxon : il réunit les espèces de tous les groupes. L'espèce choisie prend son vrai groupe (`TaxRefCache.groupeDe`) ; un lichen, à la fois dans « Plante » et « Fonge », prend « Fonge », comme dans l'Explorer. Le choix est mémorisé comme un groupe ; au départ, c'est toujours Oiseau.
+- **Débuts de mots** : « pou ve » propose « Pouillot véloce », « car syl » « Carex sylvatica ». D'abord les noms qui commencent par le texte, puis ceux dont les mots commencent ainsi dès le premier, puis plus loin, puis ceux qui le contiennent. Le champ d'espèce des Suivis cherche de même.
+- **Français et latin ensemble** : l'interrupteur « Nom scientifique » disparaît. Les noms français viennent d'abord, les noms scientifiques ensuite, en italique. Une espèce choisie par son nom scientifique le garde.
+- **Pas de réglage** « Avec filtres / Sans filtres / les 2 », que proposait le ticket : le bouton s'ajoute aux groupes.
+- **Dictée** : elle attend les noms français, ou les scientifiques s'il n'y a qu'eux ; un nom scientifique se reconnaît au son du nom entier. Les noms se découpent sans expressions régulières, trop lentes sur 130 000 noms ; les clés obtenues sont celles de la version précédente sur les 131 586 noms comparés.
+- **Limites** : les taxons sans groupe ne sont pas dans « Toutes espèces », ils n'étaient pas proposés avant non plus (377 des 100 466 taxons de la liste 100 du téléphone d'essai : bactéries, protozoaires, chromistes). « oe » ne trouve pas « œ », comme avant.
+- **Tests** : `ToutesEspecesTest`, `SuggestionsTest`, `ProposeEgaleAccepteTest`, `SuggestionPorteSonCdNomTest`, `DicteeParLeSonTest`, `TaxRefServiceVoixTest`, `VocabulaireDicteeTest`, `VersionApresEcritureGroupesTest`, `TaxonSansCleTest`, `ChampEspeceReglesTest`. Suites passées : `core` (1 309) et `ui` (205).
+- **Mesuré sur un Galaxy S22 (Android 16, debug, 24 décembre)**, « Toutes espèces », 131 520 lignes : 1,3 s pour préparer la liste, une fois ; 0,1 à 0,3 s à la première lettre, moins de 0,1 s aux suivantes ; 1,9 s à la première recherche par le son, moins de 0,2 s ensuite.
+- **Essayé sur le même téléphone** : « pou ve » et « car syl » en multi-taxons ; en mono-taxon, « carex sylvatica » choisi jusqu'à sa fiche, et « phy col » chez les oiseaux. Rien n'a été enregistré ni envoyé. Pas essayé : la dictée au micro, le champ d'espèce des Suivis. Pas compilé ni essayé pour iPhone.

@@ -96,7 +96,7 @@ class ChampEspeceReglesTest {
 
     /** Le champ de [taxon] passé à [test], ses coroutines et ses calculs « hors du fil de l'interface »
      *  sur l'horloge du test (pas dans `backgroundScope`, qu'`advanceUntilIdle` laisse de côté). */
-    private fun TestScope.avecChamp(taxon: Taxon, test: (EtatChampEspece) -> Unit) {
+    private fun TestScope.avecChamp(taxon: Taxon?, test: (EtatChampEspece) -> Unit) {
         val portee = CoroutineScope(StandardTestDispatcher(testScheduler))
         try {
             test(EtatChampEspece(services, portee, taxon, ::libelleChampEspece, StandardTestDispatcher(testScheduler)))
@@ -142,19 +142,70 @@ class ChampEspeceReglesTest {
         }
     }
 
+    /** Ticket n° 4 : un seul champ, sans dire d'abord si le nom est français ou scientifique. */
     @Test
-    fun le_texte_survit_a_la_bascule_des_noms_scientifiques() = runTest {
+    fun le_champ_cherche_dans_les_noms_francais_et_scientifiques_par_debuts_de_mots() = runTest {
         services.ajouterTaxRefEssai()
-        avecChamp(Taxon.INSECTE) { champ ->
+        avecChamp(Taxon.OISEAU) { champ ->
             toutAvancer()
-            champ.poserChoix("Machaon")
-            champ.recherche.poser(machaon, "Machaon")
-
-            champ.basculerNomScientifique(true)
-            assertEquals("Machaon", champ.texte)
-            assertNull(champ.recherche.statut, "un nom français n'est plus valide en noms scientifiques")
-            assertTrue(services.preferences.rechercheNomSci())
+            champ.saisir("mes ch")
+            toutAvancer()
+            assertEquals(listOf("Mésange charbonnière"), champ.suggestions.map { it.nom })
+            champ.saisir("tur mer")
+            toutAvancer()
+            val merle = champ.suggestions.single()
+            assertEquals("Turdus merula", merle.nom)
+            assertEquals("Merle noir", merle.secondaire)
+            assertTrue(merle.latin)
         }
+    }
+
+    @Test
+    fun toutes_les_especes_se_proposent_sans_choisir_de_groupe() = runTest {
+        services.ajouterTaxRefEssai()
+        avecChamp(null) { champ ->
+            toutAvancer()
+            assertNull(champ.taxon, "« Toutes espèces » reste choisi, quels que soient les groupes chargés")
+            assertEquals("Espèce observée (Toutes espèces)", champ.libelleChamp)
+            champ.saisir("Me")
+            toutAvancer()
+            assertTrue(champ.suggestions.any { it.nom == "Merle noir" })
+            champ.saisir("mach")
+            toutAvancer()
+            assertEquals(54303, champ.suggestions.first().cdNom)
+            assertEquals(Taxon.INSECTE, champ.groupeDe(54303))
+
+            // Un groupe choisi ensuite reste le sien, et se retrouve à la saisie suivante ; et l'inverse.
+            champ.choisirTaxon(Taxon.OISEAU)
+            assertEquals(Taxon.OISEAU, services.preferences.dernierTaxon())
+            champ.choisirTaxon(null)
+            assertTrue(services.preferences.toutesEspeces())
+        }
+    }
+
+    /** L'espèce choisie sous « Toutes espèces » est enregistrée dans son groupe : son icône et la
+     *  nidification des oiseaux en dépendent. */
+    @Test
+    fun une_espece_choisie_sous_toutes_especes_prend_son_groupe() = runTest {
+        services.ajouterTaxRefEssai()
+        jeuParDefaut()
+        services.preferences.memoiserTaxon(null)
+        val session = vm { SessionSaisieViewModel(services) }
+        val releve = vm { SaisieReleveViewModel(services, session, OuvertureReleve(geometrie = GeometrieFinale("Point", null, 42.9, 1.6))) }
+        assertNull(releve.taxon, "le dernier choix de la palette")
+        avancerJusqua { releve.vocabulaire().isNotEmpty() }
+        releve.choisirSuggestion(SuggestionTaxon("Machaon", 54303, "Papilio machaon"))
+        releve.choisirSuggestion(SuggestionTaxon("Ortie dioïque", 128268, "Urtica dioica"))
+        assertEquals(listOf(Taxon.INSECTE, Taxon.PLANTE), releve.releve.especes.value.map { it.taxon })
+
+        val mono = vm { SaisieMonoViewModel(services, session, null) }
+        assertNull(mono.champ.taxon)
+        mono.choisirSuggestion(SuggestionTaxon("Urtica dioica", 128268, "Ortie dioïque", latin = true))
+        assertEquals(Taxon.PLANTE, mono.saisie.modele.value.taxon)
+        assertEquals("Urtica dioica", mono.saisie.modele.value.espece, "choisie par son nom scientifique, elle le garde")
+        mono.demarrer()
+        assertTrue(mono.modeActif)
+        assertEquals(Taxon.PLANTE, mono.saisie.modele.value.taxon)
     }
 
     @Test

@@ -57,8 +57,8 @@ data class TaxRefEntry(
 )
 
 /** Une proposition d'autocomplétion d'espèce : le nom AFFICHÉ, le `cd_nom` qu'il désigne, et le
- *  nom montré juste en dessous (nom scientifique sous un nom français, et l'inverse en mode
- *  « noms scientifiques »).
+ *  nom montré juste en dessous (nom scientifique sous un nom français, premier nom français sous un
+ *  nom scientifique). [latin] : le nom affiché est le nom scientifique.
  *
  *  Le nom seul ne suffit pas (audit 2026-09-17, C2) : deux taxons du même périmètre peuvent le
  *  porter, et le cache ne garde qu'un taxon par clé. Re-résoudre le texte après le clic rendait
@@ -67,7 +67,7 @@ data class TaxRefEntry(
  *  nom scientifique rend le choix lisible quand deux taxons partagent le même nom français.
  *
  *  [toString] rend le nom principal : c'est lui que l'AutoCompleteTextView recopie dans le champ. */
-data class SuggestionTaxon(val nom: String, val cdNom: Int, val secondaire: String? = null) {
+data class SuggestionTaxon(val nom: String, val cdNom: Int, val secondaire: String? = null, val latin: Boolean = false) {
     override fun toString(): String = nom
 }
 
@@ -333,7 +333,7 @@ class TaxRefCache(
             val sci = parCdNom[cd]?.sciNom.orEmpty()
             val vs = verns[cd].orEmpty()
             for (nom in vs) lignes.add(SuggestionTaxon(nom, cd, sci.ifEmpty { null }))
-            if (sci.isNotEmpty()) lignes.add(SuggestionTaxon(sci, cd, vs.firstOrNull()))
+            if (sci.isNotEmpty()) lignes.add(SuggestionTaxon(sci, cd, vs.firstOrNull(), latin = true))
         }
         return lignes.distinctBy { it.nom to it.cdNom }
             .sortedWith(compareBy({ it.nom }, { it.cdNom }))
@@ -854,6 +854,11 @@ class TaxRefCache(
         return full.filter { it in dansListe }
     }
 
+    /** Le groupe du taxon [cdNom], pour une espèce choisie dans « Toutes espèces » (ticket n° 4), null
+     *  s'il n'est dans aucun. Les lichens sont dans deux groupes, plantes et champignons : ils vont aux
+     *  champignons, leur règne, comme dans l'Explorer. */
+    fun groupeDe(cdNom: Int): Taxon? = Taxon.entries.firstOrNull { indexParTaxon(it)?.contains(cdNom) == true }
+
     private fun chargerIndexTaxon(): Map<String, List<Int>> {
         memIndexTaxon?.let { return it }
         val json = lireFichier(FILE_INDEX_TAXON) ?: return emptyMap()
@@ -983,7 +988,12 @@ class TaxRefCache(
         // Couvre apostrophe ASCII ' et typographique ’, casse insensible.
         private val regexSuffixeArticle =
             Regex("""\s*\(\s*(?:[Ll]es?|[Ll]a|[Ll][''’]|[UuDd]ne?|[Dd]es)\s*\)\s*$""")
-        fun nettoyerSuffixeArticle(nom: String): String = nom.replace(regexSuffixeArticle, "").trim()
+        fun nettoyerSuffixeArticle(nom: String): String {
+            val net = nom.trim()
+            // Presque aucun nom ne finit par une parenthèse : l'expression régulière, lente sur un
+            // téléphone, ne sert que pour ceux-là.
+            return if (net.endsWith(')')) net.replace(regexSuffixeArticle, "").trim() else net
+        }
 
         /** Clé de recherche : minuscules, accents dépliés. C'est la fonction la plus appelée de
          *  l'application (chaque nom proposé, à chaque frappe, sur des listes de 20 à 50 000 noms) —

@@ -56,4 +56,43 @@ class SuggestionsTest {
     fun requete_blanche_rend_tout_dans_l_ordre_des_cles() {
         assertEquals(noms, filtrerSuggestions(normalises, noms, "   "))
     }
+
+    private fun filtrer(requete: String, vararg noms: String) =
+        filtrerSuggestions(noms.map { TaxRefCache.normaliser(it) to it }, noms.toList(), requete)
+
+    /** Ticket n° 4 : « pou ve » propose le Pouillot véloce. */
+    @Test
+    fun chaque_mot_tape_commence_un_mot_du_nom() {
+        val oiseaux = arrayOf("Pouillot fitis", "Pouillot véloce", "Pic vert", "Mésange bleue")
+        assertEquals(listOf("Pouillot véloce"), filtrer("pou ve", *oiseaux))
+        assertEquals(listOf("Pouillot véloce"), filtrer("POU  VÉ ", *oiseaux))
+        assertEquals(listOf("Mésange bleue"), filtrer("mes b", *oiseaux))
+        assertEquals(emptyList(), filtrer("pou ver", *oiseaux))
+        assertEquals(emptyList(), filtrer("ve pou", *oiseaux), "les mots gardent leur ordre")
+        assertEquals(listOf("Phylloscopus collybita"), filtrer("phy col", "Phylloscopus trochilus", "Phylloscopus collybita"))
+    }
+
+    @Test
+    fun les_mots_tapes_ne_se_suivent_pas_forcement() {
+        assertEquals(listOf("Grand Paon de nuit"), filtrer("gra nui", "Grand Paon de nuit", "Paon du jour"))
+        assertEquals(listOf("Fauvette à tête noire"), filtrer("fau noi", "Fauvette à tête noire", "Fauvette grisette"))
+    }
+
+    @Test
+    fun trait_d_union_et_apostrophe_separent_des_mots() {
+        assertEquals(listOf("Héron garde-bœufs"), filtrer("her gar", "Héron garde-bœufs", "Héron cendré"))
+        assertEquals(listOf("Bupreste à nœud d'épaule"), filtrer("bup epa", "Bupreste à nœud d'épaule"))
+        assertEquals(listOf("Pic-vert", "Pic vert"), filtrer("pic-v", "Pic vert", "Pic-vert"))
+    }
+
+    /** Le nom qui commence par le texte, puis par ses mots, puis ses mots plus loin, puis le texte au
+     *  milieu d'un mot. */
+    @Test
+    fun les_plus_proches_du_texte_d_abord() {
+        assertEquals(
+            listOf("Paon nuisible", "Paonne de nuit", "Grand Paon de nuit"),
+            filtrer("paon nui", "Grand Paon de nuit", "Paonne de nuit", "Paon nuisible"),
+        )
+        assertEquals(listOf("Merle noir", "Grand merle", "Hamerle"), filtrer("merle", "Hamerle", "Grand merle", "Merle noir"))
+    }
 }

@@ -44,13 +44,10 @@ import okio.FileSystem
 import okio.SYSTEM
 
 /**
- * PROPOSÉ ⇔ ACCEPTÉ, MODE D'AFFICHAGE COMPRIS (terrain 2026-09-17).
+ * PROPOSÉ ⇔ ACCEPTÉ (terrain 2026-09-17) : la résolution n'accepte que les noms de la liste déroulante.
  *
- * Les propositions dépendent du mode : « noms français » n'affiche que des noms vernaculaires.
- * La résolution, elle, acceptait tout nom du cache appartenant au périmètre — donc aussi les noms
- * scientifiques. Sur le référentiel de l'appareil, 42 256 insectes sur 46 382 n'ont aucun nom
- * français : taper « Pieris » dans le groupe Insectes en mode français était accepté (cd_nom
- * 196270) alors que ce nom n'était jamais proposé.
+ * Depuis le ticket n° 4, cette liste porte les noms français ET les noms scientifiques : « Pieris »
+ * (cd_nom 196270), un insecte sans nom français, est proposé et accepté sans rien basculer.
  */
 class ProposeEgaleAccepteTest {
 
@@ -91,75 +88,57 @@ class ProposeEgaleAccepteTest {
     private fun config(): Int = liste
 
     @Test
-    fun en_mode_francais_un_taxon_sans_nom_francais_n_est_ni_propose_ni_accepte() = runBlocking {
-        val proposes = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique = false, idListeFiltre = liste)
-        assertTrue(proposes.none { it.nom == "Pieris" }, "« Pieris » ne doit pas être proposé")
-        // C'était le bug : le statut disait « ✓ Pieris • cd_nom 196270 ».
-        assertEquals(
-            TaxRefStatut.NonTrouve,
-            taxRefService.rechercher("Pieris", Taxon.INSECTE, config(), scientifique = false))
+    fun un_taxon_sans_nom_francais_est_propose_et_accepte_par_son_nom_scientifique() = runBlocking {
+        val proposes = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, idListeFiltre = liste)
+        assertTrue(proposes.any { it.nom == "Pieris" && it.cdNom == pieris && it.latin })
+        val statut = taxRefService.rechercher("Pieris", Taxon.INSECTE, config())
+        assertEquals(TaxRefStatut.Trouve(pieris, "Pieris", null), statut)
     }
 
     @Test
-    fun en_mode_scientifique_le_meme_nom_est_propose_et_accepte() = runBlocking {
-        val proposes = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique = true, idListeFiltre = liste)
-        assertTrue(proposes.any { it.nom == "Pieris" && it.cdNom == pieris })
-        val statut = taxRefService.rechercher("Pieris", Taxon.INSECTE, config(), scientifique = true)
-        assertEquals(pieris, (statut as TaxRefStatut.Trouve).cdNom)
+    fun un_taxon_se_trouve_par_son_nom_francais_comme_par_son_nom_scientifique() = runBlocking {
+        val attendu = TaxRefStatut.Trouve(machaon, "Papilio machaon", "Machaon")
+        assertEquals(attendu, taxRefService.rechercher("Machaon", Taxon.INSECTE, config()))
+        assertEquals(attendu, taxRefService.rechercher("Papilio machaon", Taxon.INSECTE, config()))
     }
 
     @Test
-    fun en_mode_francais_le_nom_scientifique_d_un_taxon_propose_n_est_pas_accepte_non_plus() = runBlocking {
-        // Le Machaon EST proposé, mais par son nom français : son nom scientifique n'est pas dans
-        // la liste affichée, il n'est donc pas acceptable dans ce mode.
-        assertEquals(
-            TaxRefStatut.NonTrouve,
-            taxRefService.rechercher("Papilio machaon", Taxon.INSECTE, config(), scientifique = false))
-        assertEquals(
-            machaon,
-            (taxRefService.rechercher("Machaon", Taxon.INSECTE, config(), scientifique = false)
-                as TaxRefStatut.Trouve).cdNom)
+    fun un_nom_hors_du_groupe_ou_de_la_liste_n_est_ni_propose_ni_accepte() = runBlocking {
+        val autre = 101
+        taxRef.ajouterListesParCdNom(mapOf(pieris to listOf(autre), machaon to listOf(liste)))
+        assertTrue(taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, idListeFiltre = liste).none { it.cdNom == pieris })
+        assertEquals(TaxRefStatut.NonTrouve, taxRefService.rechercher("Pieris", Taxon.INSECTE, config()))
+        // Même règle pour toutes les espèces : la liste du relevé reste la limite.
+        assertTrue(taxRefLocal.getSuggestionsTaxon(null, idListeFiltre = liste).none { it.cdNom == pieris })
+        assertEquals(TaxRefStatut.NonTrouve, taxRefService.rechercher("Pieris", null, config()))
+        // Et la dictée, qui cherche plus large (mots, approché), ne rend pas non plus un taxon non proposé.
+        assertEquals(TaxRefStatut.NonTrouve, taxRefService.rechercherParmiCandidats(listOf("pieris"), Taxon.INSECTE, config()).first)
     }
 
     @Test
-    fun la_dictee_ne_peut_pas_non_plus_rendre_un_taxon_non_propose() = runBlocking {
-        // Recherche étendue (mots + approché) : même règle, le taxon retenu doit être proposé.
-        val (statut, _) = taxRefService.rechercherParmiCandidats(
-            listOf("pieris"), Taxon.INSECTE, config(), scientifique = false,
-        )
-        assertEquals(TaxRefStatut.NonTrouve, statut)
-        val (statutSci, _) = taxRefService.rechercherParmiCandidats(
-            listOf("pieris"), Taxon.INSECTE, config(), scientifique = true,
-        )
-        assertEquals(pieris, (statutSci as TaxRefStatut.Trouve).cdNom)
-    }
-
-    @Test
-    fun tout_nom_propose_est_accepte_dans_le_meme_mode() = runBlocking {
-        for (scientifique in listOf(false, true)) {
-            taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique, liste).forEach { s ->
-                val statut = taxRefService.rechercher("" + s.nom, Taxon.INSECTE, config(), scientifique)
+    fun tout_nom_propose_est_accepte() = runBlocking {
+        for (taxon in listOf(Taxon.INSECTE, null)) {
+            taxRefLocal.getSuggestionsTaxon(taxon, liste).forEach { s ->
+                val statut = taxRefService.rechercher("" + s.nom, taxon, config())
                 assertEquals(
-                    s.cdNom, (statut as? TaxRefStatut.Trouve)?.cdNom, "« ${s.nom} » est proposé (mode sci=$scientifique) mais pas accepté")
+                    s.cdNom, (statut as? TaxRefStatut.Trouve)?.cdNom, "« ${s.nom} » est proposé (groupe $taxon) mais pas accepté")
             }
         }
     }
 
     @Test
     fun les_propositions_sont_memorisees_par_configuration_et_perimees_par_une_synchro() {
-        val fr1 = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique = false, idListeFiltre = liste)
-        val sci = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique = true, idListeFiltre = liste)
-        val fr2 = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique = false, idListeFiltre = liste)
-        // Aller-retour sur le switch : la liste précédente est réutilisée telle quelle (même
-        // instance), la bascule n'a donc rien à recalculer.
-        assertSame(fr1, fr2, "le retour au mode français doit être instantané")
-        assertNotSame(fr1, sci)
+        val insectes1 = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, idListeFiltre = liste)
+        val toutes = taxRefLocal.getSuggestionsTaxon(null, idListeFiltre = liste)
+        val insectes2 = taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, idListeFiltre = liste)
+        // Aller-retour dans la palette : la liste précédente est réutilisée telle quelle (même
+        // instance), il n'y a rien à recalculer.
+        assertSame(insectes1, insectes2, "le retour au groupe précédent doit être instantané")
+        assertNotSame(insectes1, toutes)
 
         // Une écriture du cache les périme : la version change, tout est recalculé.
         taxRef.ajouterVerns(mapOf(machaon to listOf("Machaon", "Grand porte-queue")))
-        assertNotSame(
-            fr1,
-            taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, scientifique = false, idListeFiltre = liste))
+        assertNotSame(insectes1, taxRefLocal.getSuggestionsTaxon(Taxon.INSECTE, idListeFiltre = liste))
     }
 
     // Gardes textuelles d'Android non portées (elles lisaient la source des Fragments) : les_ecrans_retirent_les_propositions_perimees_avant_de_recalculer.

@@ -54,10 +54,10 @@ class TaxRefService(private val taxRef: TaxRefCache, private val taxRefLocal: Ta
      */
     suspend fun rechercherParmiCandidats(
         candidats: List<String>,
+        /** Le groupe choisi, null : toutes les espèces. */
         taxon: Taxon? = null,
         /** La liste de taxons du relevé ([GeoNatureConfig.listeTaxonsOcctax]), null : toutes. */
         idListe: Int? = null,
-        scientifique: Boolean = false,
     ): Pair<TaxRefStatut, String?> = withContext(Dispatchers.IO) {
         val liste = candidats.map { it.trim() }.filter { it.isNotEmpty() }
         if (liste.isEmpty()) return@withContext Pair(TaxRefStatut.NonTrouve, null)
@@ -65,11 +65,11 @@ class TaxRefService(private val taxRef: TaxRefCache, private val taxRefLocal: Ta
         // (Levenshtein) du 1er — sinon « Rouge-gorge » approché sur l'hypothèse n°1 gagnait sur
         // l'hypothèse n°2 exacte (audit 2026-08-27).
         for (cand in liste) {
-            val statut = rechercher(cand, taxon, idListe, scientifique, avecRechercheEtendue = false)
+            val statut = rechercher(cand, taxon, idListe, avecRechercheEtendue = false)
             if (statut is TaxRefStatut.Trouve) return@withContext Pair(statut, cand)
         }
         for (cand in liste) {
-            val statut = rechercher(cand, taxon, idListe, scientifique, avecRechercheEtendue = true)
+            val statut = rechercher(cand, taxon, idListe, avecRechercheEtendue = true)
             if (statut is TaxRefStatut.Trouve) return@withContext Pair(statut, cand)
         }
         Pair(TaxRefStatut.NonTrouve, liste.first())
@@ -89,12 +89,10 @@ class TaxRefService(private val taxRef: TaxRefCache, private val taxRefLocal: Ta
      */
     suspend fun rechercher(
         nom: String,
+        /** Le groupe choisi, null : toutes les espèces. */
         taxon: Taxon? = null,
         /** La liste de taxons du relevé ([GeoNatureConfig.listeTaxonsOcctax]), null : toutes. */
         idListe: Int? = null,
-        /** Mode d'affichage de l'autocomplétion : il définit l'ensemble des noms PROPOSÉS, donc
-         *  celui des noms acceptables. */
-        scientifique: Boolean = false,
         /** true (chemin VOCAL) : après échec du match exact, tente une résolution ÉTENDUE sur le
          *  cache local — index par MOTS puis APPROCHÉ. Jamais activé par l'autocomplétion
          *  clavier (perf sur 15-50k entrées, à chaque frappe). */
@@ -111,30 +109,17 @@ class TaxRefService(private val taxRef: TaxRefCache, private val taxRefLocal: Ta
             if (idListeFiltre != null && taxRef.listeAbsenteDuCache(idListeFiltre)) {
                 return@withContext TaxRefStatut.PasDeDonnees
             }
-            val cdNomsAutorises: Set<Int>? = if (taxon != null) {
-                taxRef.indexParTaxon(taxon, idListeFiltre)?.takeIf { it.isNotEmpty() }?.toHashSet()
-                    ?: taxRef.indexParTaxon(taxon)?.takeIf { it.isNotEmpty() }?.toHashSet()
-            } else null
-
             /** Une proposition du périmètre, avec le nom scientifique de son taxon. */
             fun trouve(s: SuggestionTaxon): TaxRefStatut.Trouve {
                 val sci = taxRef.entreesParCdNom()[s.cdNom]?.sciNom.orEmpty()
-                return TaxRefStatut.Trouve(s.cdNom, sci.ifEmpty { s.nom }, if (scientifique) s.secondaire else s.nom)
+                return TaxRefStatut.Trouve(s.cdNom, sci.ifEmpty { s.nom }, if (s.latin) s.secondaire else s.nom)
             }
 
-            // 1. Résolution dans les PROPOSITIONS du périmètre : mêmes groupe, liste et mode
-            // d'affichage que la liste déroulante — seuls les noms proposés sont acceptés.
-            if (taxon != null) {
-                taxRefLocal
-                    .resoudreDansPropositions(nom, taxon, scientifique, idListeFiltre)
-                    ?.let { return@withContext trouve(it) }
-            } else {
-                // Pas de groupe (chemin vocal générique, tests) : cache entier.
-                taxRef.get(nom, cdNomsAutorises)?.let { entry ->
-                    val nomFr = entry.nomFrOriginal ?: taxRef.getVernaculaireParCdNom(entry.cdNom)
-                    return@withContext TaxRefStatut.Trouve(entry.cdNom, entry.sciNom, nomFr)
-                }
-            }
+            // 1. Résolution dans les PROPOSITIONS du périmètre : mêmes groupe et liste que la liste
+            // déroulante — seuls les noms proposés sont acceptés.
+            taxRefLocal
+                .resoudreDansPropositions(nom, taxon, idListeFiltre)
+                ?.let { return@withContext trouve(it) }
 
             // 2. Recherche ÉTENDUE (chemin vocal) sur le cache local, en dernier recours.
             //    Ordre : index par MOTS (déterministe, sans faux positif), même SON, APPROCHÉ
@@ -143,32 +128,25 @@ class TaxRefService(private val taxRef: TaxRefCache, private val taxRefLocal: Ta
                 // Ces deux niveaux balaient les clés du cache : le taxon retenu doit, lui aussi,
                 // faire partie des noms PROPOSÉS — sinon la dictée pourrait enregistrer un taxon
                 // que l'écran n'aurait jamais montré.
-                val proposes = if (taxon != null)
-                    taxRefLocal.cdNomsProposes(taxon, scientifique, idListeFiltre)
-                else null
-                fun accepte(cd: Int) = proposes == null || cd in proposes
+                val proposes = taxRefLocal.cdNomsProposes(taxon, idListeFiltre)
                 val norm = TaxRefCache.normaliser(TaxRefCache.nettoyerSuffixeArticle(nom))
-                taxRef.chercherParMots(norm, cdNomsAutorises)?.takeIf { accepte(it.cdNom) }?.let { e ->
+                taxRef.chercherParMots(norm, proposes)?.let { e ->
                     val nomFr = e.nomFrOriginal ?: taxRef.getVernaculaireParCdNom(e.cdNom)
                     return@withContext TaxRefStatut.Trouve(e.cdNom, e.sciNom, nomFr)
                 }
                 // Le SON avant l'orthographe (GeoMys-IOS, `resoudreVocal`) : la dictée écrit ce
                 // qu'elle entend, et « pic et pêche » est à trois lettres de « pic épeiche » mais au
                 // même son. Dans les propositions du périmètre seulement ; l'ambiguïté rend null.
-                if (taxon != null) {
-                    taxRefLocal.resoudreParLeSon(nom, taxon, scientifique, idListeFiltre, tolerance = 0)
-                        ?.let { return@withContext trouve(it) }
-                }
-                taxRef.chercherApproche(norm, cdNomsAutorises)?.takeIf { accepte(it.cdNom) }?.let { e ->
+                taxRefLocal.resoudreParLeSon(nom, taxon, idListeFiltre, tolerance = 0)
+                    ?.let { return@withContext trouve(it) }
+                taxRef.chercherApproche(norm, proposes)?.let { e ->
                     val nomFr = e.nomFrOriginal ?: taxRef.getVernaculaireParCdNom(e.cdNom)
                     return@withContext TaxRefStatut.Trouve(e.cdNom, e.sciNom, nomFr)
                 }
                 // En dernier recours, quelques sons de travers, à la mesure du nom (« pouillot
                 // vélos » pour « Pouillot véloce »).
-                if (taxon != null) {
-                    taxRefLocal.resoudreParLeSon(nom, taxon, scientifique, idListeFiltre, IndexPhonetique.seuilSon(nom))
-                        ?.let { return@withContext trouve(it) }
-                }
+                taxRefLocal.resoudreParLeSon(nom, taxon, idListeFiltre, IndexPhonetique.seuilSon(nom))
+                    ?.let { return@withContext trouve(it) }
             }
 
             TaxRefStatut.NonTrouve

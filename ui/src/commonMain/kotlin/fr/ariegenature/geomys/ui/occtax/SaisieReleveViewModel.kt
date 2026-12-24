@@ -85,12 +85,12 @@ class SaisieReleveViewModel(
     private val _evenements = Channel<EvenementReleve>(Channel.BUFFERED)
     val evenements = _evenements.receiveAsFlow()
 
-    /** Le champ espèce : groupe, mode, texte, propositions, statut TaxRef. */
-    val champ = EtatChampEspece(services, viewModelScope, releve.taxonInitial, ::libelleChampEspece, idDataset = { releve.idDatasetEffectif() })
+    /** Le champ espèce : groupe, texte, propositions, statut TaxRef. « Toutes espèces », s'il est le
+     *  dernier choix de la palette, le reste aussi en rouvrant un relevé. */
+    val champ = EtatChampEspece(services, viewModelScope, releve.taxonInitial.takeUnless { preferences.toutesEspeces() }, ::libelleChampEspece, idDataset = { releve.idDatasetEffectif() })
 
     val groupes: List<Taxon>? get() = champ.groupes
-    val taxon: Taxon get() = champ.taxon
-    val nomScientifique: Boolean get() = champ.nomScientifique
+    val taxon: Taxon? get() = champ.taxon
     val texte: String get() = champ.texte
     val suggestions: List<SuggestionTaxon> get() = champ.suggestions
     val recherche get() = champ.recherche
@@ -139,9 +139,7 @@ class SaisieReleveViewModel(
         if (premier && (releve.idDatasetEffectif() == null || releve.dateAChoisir())) ouvrirDetails()
     }
 
-    fun choisirTaxon(nouveau: Taxon) = champ.choisirTaxon(nouveau)
-
-    fun basculerNomScientifique(actif: Boolean) = champ.basculerNomScientifique(actif)
+    fun choisirTaxon(nouveau: Taxon?) = champ.choisirTaxon(nouveau)
 
     fun saisir(nouveau: String) = champ.saisir(nouveau)
 
@@ -161,7 +159,7 @@ class SaisieReleveViewModel(
     /** Ajoute l'espèce, même si le taxon est déjà dans le relevé : sans la confirmation du web
      *  (demande du 21 octobre 2026). */
     private fun ajouter(nom: String, cdNom: Int?) {
-        val index = releve.ajouter(taxon, nom, cdNom)
+        val index = releve.ajouter(champ.groupeDe(cdNom), nom, cdNom)
         champ.vider()
         ouvrirFicheApresAjout(index)
     }
