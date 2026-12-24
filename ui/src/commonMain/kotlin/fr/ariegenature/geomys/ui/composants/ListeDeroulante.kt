@@ -56,7 +56,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -72,8 +71,9 @@ import fr.ariegenature.geomys.ui.theme.CouleursGeoMys
 /** Liste déroulante : les [libelles] (le premier : l'entrée vide, sauf avec [invite]) et la
  *  position choisie [selection]. Les listes du web n'ont pas d'entrée vide : hors des [libelles]
  *  (-1), [invite] s'affiche en gris, et [onEffacer] met au bout d'un choix la croix qui le vide.
+ *  Un libellé long passe à la ligne, dans le champ comme dans la liste (ticket n° 2).
  *  - Android : Spinner de Material (texte de 16 sp, caret de 24 dp à 12 dp du bord, liste ouverte
- *    par-dessus le champ, lignes de 48 dp) ; inerte et estompé si [actif] est faux ;
+ *    par-dessus le champ, lignes de 48 dp au moins) ; inerte et estompé si [actif] est faux ;
  *  - iOS : bouton sur fond blanc 8 % aux coins de 8 pt (libellé blanc, blanc 70 % pour l'entrée
  *    vide, chevron), qui ouvre le menu du système. */
 @Composable
@@ -117,8 +117,6 @@ private fun ListeDeroulanteAndroid(
                 choisi ?: invite.orEmpty(),
                 fontSize = 16.sp,
                 color = if (choisi == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             )
             if (onEffacer != null) CaseDate("✕", couleur = MaterialTheme.colorScheme.error, contour = false, description = "Effacer", onClick = onEffacer)
@@ -140,7 +138,7 @@ private fun ListeDeroulanteAndroid(
     }
 }
 
-/** La liste ouverte d'un Spinner : de la largeur du champ, lignes de 48 dp, texte de 16 sp. */
+/** La liste ouverte d'un Spinner : de la largeur du champ, lignes de 48 dp au moins, texte de 16 sp. */
 @Composable
 private fun ListeSpinner(libelles: List<String>, zone: Rect, onChoix: (Int) -> Unit, onFermer: () -> Unit) {
     val densite = LocalDensity.current
@@ -165,10 +163,10 @@ private fun ListeSpinner(libelles: List<String>, zone: Rect, onChoix: (Int) -> U
                                 onFermer()
                                 onChoix(i)
                             }
-                            .padding(horizontal = 8.dp),
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        Text(libelle, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(libelle, fontSize = 16.sp)
                     }
                 }
             }
@@ -216,8 +214,6 @@ private fun ListeDeroulanteIos(
                     choisi ?: invite.orEmpty(),
                     fontSize = 17.sp,
                     color = if (choisi == null || (invite == null && selection == 0)) CouleursGeoMys.blanc70 else Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(8.dp))

@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
@@ -380,7 +379,7 @@ private val DecalageListeDeroulante = (-8).dp
 /** La liste d'un AutoCompleteTextView (ListPopupWindow) : de la largeur du champ, dessous, ou
  *  dessus s'il y a plus de place, et pas plus haute que l'espace visible de ce côté-là, clavier
  *  déduit (`getMaxAvailableHeight`). Fond colorSurfaceContainer aux coins de 4 dp, élévation 3 dp ;
- *  lignes `simple_dropdown_item_1line` de 48 dp, texte de 16 sp, marges de 8 dp.
+ *  lignes de [LigneListeAndroid].
  *
  *  Remplace l'ExposedDropdownMenu de Material 3, qui faisait planter l'appli : quand le clavier
  *  s'ouvre, sa position est recalculée avec l'ancienne hauteur de liste dans une fenêtre déjà
@@ -394,24 +393,7 @@ private fun <T> ListeDeroulanteAndroid(
     onChoix: (T) -> Unit,
     onFermer: () -> Unit,
 ) {
-    PopupListeAndroid(ancre, elements, onFermer) { element ->
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .clickable { onChoix(element) }
-                .padding(horizontal = 8.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text(
-                libelle(element),
-                fontSize = 16.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+    PopupListeAndroid(ancre, elements, onFermer) { element -> LigneListeAndroid(libelle(element)) { onChoix(element) } }
 }
 
 /** Le cadre de la liste d'un AutoCompleteTextView (cf. [ListeDeroulanteAndroid]), chaque élément
@@ -645,8 +627,6 @@ private fun <T> PopupListeDessusIos(
                     libelle(element),
                     fontSize = 15.sp,
                     color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onChoix(element) }

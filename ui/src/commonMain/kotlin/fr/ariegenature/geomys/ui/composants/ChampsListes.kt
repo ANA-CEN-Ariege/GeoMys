@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
@@ -77,7 +76,6 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
@@ -184,18 +182,20 @@ internal fun DeroulantAndroid(
     }
 }
 
-/** Ligne de la liste d'un AutoCompleteTextView (`simple_dropdown_item_1line`). */
+/** Ligne de la liste d'un AutoCompleteTextView (`simple_dropdown_item_1line`), 48 dp au moins : un
+ *  libellé long passe à la ligne, les noms de jeux de données coupés ne se distinguaient pas (ticket
+ *  n° 2). */
 @Composable
 internal fun LigneListeAndroid(texte: String, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(texte, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(texte, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
