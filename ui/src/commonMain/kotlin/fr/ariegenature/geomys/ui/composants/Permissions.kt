@@ -19,6 +19,11 @@
 package fr.ariegenature.geomys.ui.composants
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 
 /** Demande, si besoin, la permission d'afficher la notification de la synchro (POST_NOTIFICATIONS,
  *  Android 13 et suivants) — au mieux : un refus n'empêche pas la synchro, seule la notification
@@ -32,3 +37,19 @@ expect fun rememberDemandeNotifications(): () -> Unit
  *  premier démarrage du suivi : [onAccordee] est appelé tout de suite. */
 @Composable
 expect fun rememberDemandeLocalisation(onAccordee: () -> Unit): () -> Unit
+
+/** [rememberDemandeLocalisation] à l'ouverture d'une carte qui montre la position sans en dépendre
+ *  (Suivis, OccHab, Maps Manager) : une seule fois, pas de nouveau au retour d'une fiche ouverte
+ *  par-dessus. Sans elle, la position ne s'affichait sous Android que si une carte d'OccTax ou
+ *  l'Explorer avait déjà obtenu l'autorisation (ticket n° 8). */
+@Composable
+fun DemandeLocalisationALOuverture(onAccordee: () -> Unit) {
+    val demander = rememberDemandeLocalisation(onAccordee)
+    var demandee by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!demandee) {
+            demandee = true
+            demander()
+        }
+    }
+}

@@ -42,6 +42,15 @@ object ReglesSelectionOcctax {
     fun datasetsProposes(datasets: List<GeoNatureDataset>, creables: Set<Int>): List<GeoNatureDataset> =
         datasets.filter { it.actif && "OCCTAX" in it.moduleCodes && it.id in creables }
 
+    /** Le compte n'a-t-il aucun jeu où saisir, d'après ce que le serveur vient de répondre (null : pas
+     *  de réponse) ? Une seule réponse vide suffit à le dire ; null si les réponses ne permettent pas
+     *  de trancher. */
+    fun aucunJeu(datasets: List<GeoNatureDataset>?, creables: Set<Int>?): Boolean? = when {
+        datasets?.isEmpty() == true || creables?.isEmpty() == true -> true
+        datasets != null && creables != null -> datasetsProposes(datasets, creables).isEmpty()
+        else -> null
+    }
+
     /** Propre au portage (demande du 16 novembre 2026) : en saisie simplifiée, seuls les jeux de
      *  données PERSONNELS de l'utilisateur connecté sont proposés, ceux dont il est acteur en personne
      *  (GeoNature en crée un à l'inscription d'un compte, `create_dataset_user`). S'il n'en a aucun

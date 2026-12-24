@@ -123,6 +123,9 @@ data class EtatAccueil(
     val monitoringDisponible: Boolean,
     /** Module OccHab présent ET droit de créer : bouton « OccHab » et « Mes stations ». */
     val occhabDisponible: Boolean,
+    /** Monitoring utilisable : comme [saisieValide], ou le compte n'a que Monitoring. Fait aussi la
+     *  pastille des Paramètres. */
+    val suivisValides: Boolean = saisieValide,
     /** Saisie simplifiée (demande du 14 novembre 2026) : le seul bouton « Démarrer une saisie », la
      *  saisie multi-taxons. */
     val simplifie: Boolean = false,
@@ -310,7 +313,7 @@ private fun BoutonsAndroid(etat: EtatAccueil, actions: ActionsAccueil) {
                 }
             }
             if (etat.monitoringDisponible) {
-                BoutonAccueilAndroid("Monitoring", etat.saisieValide, actions.monitoring, Modifier.fillMaxWidth().padding(bottom = 12.dp), 16.dp)
+                BoutonAccueilAndroid("Monitoring", etat.suivisValides, actions.monitoring, Modifier.fillMaxWidth().padding(bottom = 12.dp), 16.dp)
             }
             if (etat.occhabDisponible) {
                 BoutonAccueilAndroid("OccHab", etat.saisieValide, actions.occhab, Modifier.fillMaxWidth().padding(bottom = 12.dp), 16.dp)
@@ -424,7 +427,7 @@ private fun BarreHautAndroid(etat: EtatAccueil, actions: ActionsAccueil, menuOuv
                 Icon(painterResource(Res.drawable.ic_settings), contentDescription = "Configuration", tint = CouleursGeoMys.blanc70)
             }
             Pastille(
-                if (etat.saisieValide) CouleursGeoMys.vertIndicateur else CouleursGeoMys.rougePastille,
+                if (etat.suivisValides) CouleursGeoMys.vertIndicateur else CouleursGeoMys.rougePastille,
                 Modifier.align(Alignment.TopEnd).padding(8.dp),
             )
         }
@@ -489,7 +492,7 @@ private fun BoutonsIos(etat: EtatAccueil, actions: ActionsAccueil) {
                 }
             }
             if (etat.monitoringDisponible) {
-                BoutonAccueilIos("Monitoring", etat.saisieValide, actions.monitoring, Modifier.fillMaxWidth(), 16.dp)
+                BoutonAccueilIos("Monitoring", etat.suivisValides, actions.monitoring, Modifier.fillMaxWidth(), 16.dp)
             }
             if (etat.occhabDisponible) {
                 BoutonAccueilIos("OccHab", etat.saisieValide, actions.occhab, Modifier.fillMaxWidth(), 16.dp)
@@ -561,7 +564,7 @@ private fun BarreHautIos(etat: EtatAccueil, actions: ActionsAccueil, menuOuvert:
                     SymboleSf("gearshape.fill", 22f, listOf(CouleursGeoMys.blanc70), description = "Configuration")
                 }
                 Pastille(
-                    if (etat.saisieValide) CouleursGeoMys.vert else CouleursGeoMys.rougePastille,
+                    if (etat.suivisValides) CouleursGeoMys.vert else CouleursGeoMys.rougePastille,
                     Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp),
                 )
             }

@@ -48,6 +48,8 @@ import fr.ariegenature.geomys.InfosApp
 import fr.ariegenature.geomys.ServicesGeoNature
 import fr.ariegenature.geomys.store.ModeSaisie
 import fr.ariegenature.geomys.store.configurationComplete
+import fr.ariegenature.geomys.store.suivisDisponibles
+import fr.ariegenature.geomys.store.suivisSeuls
 import fr.ariegenature.geomys.store.envoisEnAttente
 import fr.ariegenature.geomys.store.io.mapDepuisJson
 import fr.ariegenature.geomys.store.io.mapVersJson
@@ -404,7 +406,7 @@ fun NavigationGeoMys(infos: InfosApp, services: ServicesGeoNature, ecranInitial:
             "occhab-carte", "occhab-infos", "occhab-reprise", "occhab-edition", "occhab-station", "occhab-details", "occhab-habitat", "occhab-habitat-nouveau",
             "mes-stations", "explorer", "explorer-essai", "maps-manager", "maps-cartes", "maps-telechargement" -> false
             "parametres", "parametres-selections" -> true
-            else -> !configurationComplete(services.config, services.taxRef)
+            else -> !services.configurationComplete()
         }
         if (ouvrirParametres) nav.navigate(RouteParametres)
         val essaisSuivis = setOf(
@@ -1028,7 +1030,8 @@ internal fun lireEtatAccueil(infos: InfosApp, services: ServicesGeoNature): Etat
         nomAppli = infos.nom,
         version = infos.version,
         saisieValide = config.saisieOcctaxValide,
-        monitoringDisponible = completes && services.monitoringModules.countModulesEnCache() > 0,
+        suivisValides = config.saisieOcctaxValide || services.suivisSeuls,
+        monitoringDisponible = services.suivisDisponibles,
         occhabDisponible = completes && config.occhabDisponible && config.occhabPeutCreer,
         simplifie = simplifie,
     )

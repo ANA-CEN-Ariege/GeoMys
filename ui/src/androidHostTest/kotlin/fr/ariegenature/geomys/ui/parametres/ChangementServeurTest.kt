@@ -193,6 +193,20 @@ class ChangementServeurTest {
     }
 
     @Test
+    fun retester_sa_connexion_sans_jeu_occtax_garde_le_resume_du_chargement() {
+        val vm = vm()
+        attendre { vm.resumeCacheVisible }
+        // Des jeux de données jamais reçus : le résumé attend leur chargement.
+        config.datasetsCacheJson = ""
+        vm.testerConnexion()
+        attendre { !vm.resumeCacheVisible }
+        // Le serveur a dit que le compte n'en a aucun : tout ce qu'il a est chargé.
+        config.sansJeuOcctax = true
+        vm.testerConnexion()
+        attendre { vm.resumeCacheVisible }
+    }
+
+    @Test
     fun la_coche_garde_la_connexion_precedente_si_la_nouvelle_n_est_pas_testee() {
         val vm = vm()
         vm.changerUrl("https://autre.test")

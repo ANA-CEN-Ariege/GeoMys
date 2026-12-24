@@ -20,12 +20,16 @@ package fr.ariegenature.geomys.network
 
 import fr.ariegenature.geomys.ServicesDeTest
 import fr.ariegenature.geomys.model.GeoNatureDataset
+import fr.ariegenature.geomys.network.ServeurSimule.Companion.json
 import fr.ariegenature.geomys.network.ServeurSimule.Companion.panne
 import fr.ariegenature.geomys.network.ServeurSimule.Companion.statut
 import fr.ariegenature.geomys.store.ChangementConnexion
 import fr.ariegenature.geomys.store.GeoNatureConfig
+import fr.ariegenature.geomys.store.ModeSaisie
 import fr.ariegenature.geomys.store.enregistrerConnexion
 import fr.ariegenature.geomys.store.io.listeDepuisJson
+import fr.ariegenature.geomys.store.suivisSeuls
+import io.ktor.http.HttpMethod
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -278,5 +282,76 @@ class SyncRunnerTest {
         assertEquals("17", s.taxRef.versionSauvegardee)
         assertEquals(emptyList(), s.taxRef.listesSynchronisees, "rien n'est téléchargé")
         assertTrue(t.serveur.requetes.none { "id_liste=" in it.url.encodedPathAndQuery }, "aucune page de taxons demandée")
+    }
+
+    // ─── Compte sans jeu de données d'OccTax (ticket n° 9) ───
+
+    private val unJeu = json("""[{"id_dataset":12,"dataset_name":"JDD test","modules":["OCCTAX"]}]""")
+
+    /** Un chargement en mode pro, où le serveur répond [jeux] à la liste des jeux de données et
+     *  [creables] à celle des jeux où le compte peut saisir. Rend le compte-rendu. */
+    private suspend fun charger(jeux: ServeurSimule.Reponse, creables: ServeurSimule.Reponse): String {
+        s.preferences.modeSaisie = ModeSaisie.PRO
+        val routes = ServeurSimule().apply { routerGeoNatureComplet() }
+        t.serveur.routerRequetes { requete ->
+            val chemin = requete.url.encodedPathAndQuery
+            when {
+                !chemin.startsWith("/api/meta/datasets") -> routes.repondreA(requete)
+                requete.method == HttpMethod.Post -> creables
+                else -> jeux
+            }
+        }
+        s.synchro.accuserReception()
+        s.synchro.executer()
+        assertEquals(1, s.monitoringModules.countModulesEnCache(), "les protocoles, eux, sont chargés")
+        return s.synchro.etat.value.resume.orEmpty()
+    }
+
+    @Test
+    fun le_serveur_dit_que_le_compte_n_a_aucun_jeu_monitoring_s_ouvre_seul() = runTest {
+        configurer()
+        charger(jeux = unJeu, creables = json("[]"))
+        assertTrue(s.suivisSeuls, "un jeu visible, aucun où saisir")
+        charger(jeux = unJeu, creables = unJeu)
+        assertFalse(s.suivisSeuls, "un jeu où saisir : les sélections sont de nouveau demandées")
+    }
+
+    @Test
+    fun aucun_jeu_visible_monitoring_s_ouvre_seul() = runTest {
+        configurer()
+        charger(jeux = json("[]"), creables = panne())
+        assertTrue(s.suivisSeuls)
+    }
+
+    @Test
+    fun des_jeux_non_charges_n_ouvrent_pas_monitoring_seul() = runTest {
+        configurer()
+        val resume = charger(jeux = statut(500), creables = unJeu)
+        assertFalse(s.suivisSeuls, "le compte a peut-être des jeux")
+        assertTrue("Jeux de données (" in resume, resume)
+    }
+
+    @Test
+    fun des_droits_de_saisie_non_recus_se_disent_et_n_ouvrent_pas_monitoring_seul() = runTest {
+        // Sans eux, aucun jeu n'est proposé : Paramètres reste bloqué, et l'échec ne se disait pas.
+        configurer()
+        val resume = charger(jeux = unJeu, creables = statut(500))
+        assertFalse(s.suivisSeuls)
+        assertTrue("Droits de saisie sur les jeux de données (non reçus)" in resume, resume)
+        // Déjà connus, ils servent encore : rien ne manque.
+        charger(jeux = unJeu, creables = unJeu)
+        assertFalse("Droits de saisie" in charger(jeux = unJeu, creables = statut(500)))
+    }
+
+    @Test
+    fun un_rechargement_rate_garde_ce_que_le_serveur_avait_dit() = runTest {
+        configurer()
+        charger(jeux = unJeu, creables = json("[]"))
+        charger(jeux = statut(500), creables = statut(500))
+        assertTrue(s.suivisSeuls)
+        // Un autre compte : ce qu'on savait de l'ancien ne vaut plus.
+        assertEquals(ChangementConnexion.IDENTITE, s.enregistrerConnexion(t.serveur.base, "bob", "pwd"))
+        charger(jeux = statut(500), creables = statut(500))
+        assertFalse(s.suivisSeuls)
     }
 }

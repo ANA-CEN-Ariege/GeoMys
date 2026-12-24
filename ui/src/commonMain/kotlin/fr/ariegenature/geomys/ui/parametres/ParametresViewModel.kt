@@ -48,6 +48,7 @@ import fr.ariegenature.geomys.store.ReglesSelectionOcctax
 import fr.ariegenature.geomys.store.TaxonsParListes
 import fr.ariegenature.geomys.store.compteursCache
 import fr.ariegenature.geomys.store.configurationComplete
+import fr.ariegenature.geomys.store.suivisSeuls
 import fr.ariegenature.geomys.store.enregistrerConnexion
 import fr.ariegenature.geomys.store.envoisEnAttente
 import fr.ariegenature.geomys.store.hoteServeur
@@ -97,6 +98,9 @@ sealed interface EvenementParametres {
  *  sélections par défaut. Tant que la configuration n'est pas complète, on ne peut pas en sortir. */
 /** Le refus d'une saisie du champ serveur qui n'est pas une adresse. */
 const val ADRESSE_NON_VALIDE = "Adresse du serveur non valide : choisissez un serveur dans la liste, ou saisissez son adresse complète (https://…)."
+
+/** En saisie simplifiée, un compte sans jeu de données d'OccTax : le chemin vers Monitoring. */
+const val CONSEIL_SANS_JEU = "Aucun jeu de données OccTax pour ce compte. Pour Monitoring, choisissez le mode de saisie Pro, puis rechargez les données."
 
 class ParametresViewModel(private val services: ServicesGeoNature) : ViewModel() {
     private val config = services.config
@@ -168,10 +172,11 @@ class ParametresViewModel(private val services: ServicesGeoNature) : ViewModel()
         private set
 
     /** Les sélections obligatoires encore vides, marquées de la barre rouge : le jeu de données,
-     *  la liste quand le jeu n'en impose pas et qu'il y en a à choisir, l'observateur. */
-    val jddManquant: Boolean get() = datasetChoisi == null
-    val listeManquante: Boolean get() = !listes.imposee && listes.listes.isNotEmpty() && listeChoisie == null
-    val observateurManquant: Boolean get() = observateurChoisi == null
+     *  la liste quand le jeu n'en impose pas et qu'il y en a à choisir, l'observateur. Aucune n'est
+     *  demandée à un compte qui n'a que Monitoring ([suivisSeuls]). */
+    val jddManquant: Boolean get() = !suivisSeuls && datasetChoisi == null
+    val listeManquante: Boolean get() = !suivisSeuls && !listes.imposee && listes.listes.isNotEmpty() && listeChoisie == null
+    val observateurManquant: Boolean get() = !suivisSeuls && observateurChoisi == null
     private var toutesListes = emptyList<GeoNatureListe>()
 
     // ─── Mode de saisie ───
@@ -201,6 +206,7 @@ class ParametresViewModel(private val services: ServicesGeoNature) : ViewModel()
         private set
     var configurationComplete by mutableStateOf(false)
         private set
+    private var suivisSeuls by mutableStateOf(false)
     var taxonsParListes by mutableStateOf<TaxonsParListes?>(null)
         private set
 
@@ -663,7 +669,8 @@ class ParametresViewModel(private val services: ServicesGeoNature) : ViewModel()
     private suspend fun apresTestReussi() {
         sectionChargerVisible = true
         afficherVersionGeoNature()
-        val donnees = withContext(Dispatchers.Default) { taxRef.aDesDonnees } && config.datasetsCacheJson.isNotEmpty()
+        val donnees = withContext(Dispatchers.Default) { taxRef.aDesDonnees } &&
+            (config.datasetsCacheJson.isNotEmpty() || config.aucunJeuOcctax)
         donneesChargees = donnees
         resumeCacheVisible = donnees
         if (donnees) restaurerCaches()
@@ -879,7 +886,9 @@ class ParametresViewModel(private val services: ServicesGeoNature) : ViewModel()
     // ─── Statut ───
 
     private suspend fun majStatut() {
-        configurationComplete = withContext(Dispatchers.Default) { configurationComplete(config, taxRef) }
+        val (seuls, complete) = withContext(Dispatchers.Default) { services.suivisSeuls to services.configurationComplete() }
+        suivisSeuls = seuls
+        configurationComplete = complete
     }
 
     private suspend fun majCompteurs() {
@@ -902,6 +911,11 @@ class ParametresViewModel(private val services: ServicesGeoNature) : ViewModel()
     }
 
     // ─── Sortie ───
+
+    /** En saisie simplifiée (le mode d'une nouvelle installation), les protocoles ne sont pas chargés :
+     *  sans jeu de données d'OccTax à choisir, seul le mode pro mène à Monitoring. Null sinon. */
+    private fun conseilSansJeu(): String? =
+        if (simplifie && config.connexionConfiguree && taxRef.versionSauvegardee != null && config.aucunJeuOcctax) CONSEIL_SANS_JEU else null
 
     /** Coche « Valider et fermer » : enregistre la connexion, puis ferme si la configuration est
      *  complète, sinon dit ce qui manque. */
@@ -945,8 +959,8 @@ class ParametresViewModel(private val services: ServicesGeoNature) : ViewModel()
             } else {
                 _evenements.send(
                     EvenementParametres.Toast(
-                        "Configuration incomplète : renseignez la connexion, chargez les données, " +
-                            "puis choisissez jeu de données / liste / observateur.",
+                        conseilSansJeu() ?: ("Configuration incomplète : renseignez la connexion, chargez les données, " +
+                            "puis choisissez jeu de données / liste / observateur."),
                         longue = true,
                     )
                 )
@@ -966,7 +980,7 @@ class ParametresViewModel(private val services: ServicesGeoNature) : ViewModel()
             } else {
                 _evenements.send(
                     EvenementParametres.Toast(
-                        "Complétez la configuration (connexion, données, sélections) pour accéder à l'application.",
+                        conseilSansJeu() ?: "Complétez la configuration (connexion, données, sélections) pour accéder à l'application.",
                         longue = true,
                     )
                 )

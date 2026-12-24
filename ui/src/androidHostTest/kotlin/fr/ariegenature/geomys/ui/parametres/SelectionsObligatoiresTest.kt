@@ -27,6 +27,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import fr.ariegenature.geomys.model.GeoNatureListe
 import fr.ariegenature.geomys.store.GeoNatureConfig
+import fr.ariegenature.geomys.store.ModeSaisie
 import fr.ariegenature.geomys.store.TaxRefCache
 import fr.ariegenature.geomys.store.TaxRefEntry
 import fr.ariegenature.geomys.ui.ServicesEssai
@@ -129,6 +130,61 @@ class SelectionsObligatoiresTest {
         attendre { vm.configurationComplete }
         vm.valider()
         assertEquals(EvenementParametres.Fermer, vm.evenement())
+    }
+
+    /** Les données d'un compte sans aucun jeu de données d'OccTax : le serveur l'a [dit], ou les jeux
+     *  n'ont pas pu être chargés. */
+    private fun vmSansJeu(mode: ModeSaisie, dit: Boolean = true): ParametresViewModel {
+        essai.services.preferences.modeSaisie = mode
+        val vm = vm()
+        attendre { vm.sectionDonneesVisible && vm.observateurChoisi != null }
+        essai.services.config.datasetsCacheJson = ""
+        essai.services.config.datasetsCreablesOcctax = emptySet()
+        essai.services.config.sansJeuOcctax = dit
+        return vm
+    }
+
+    @Test
+    fun un_compte_qui_n_a_que_monitoring_quitte_les_parametres() {
+        // Ticket n° 9 : sans jeu de données d'OccTax, rien à choisir, et Paramètres ne se quittait plus.
+        essai.services.monitoringCache.let { it.setJson(it.keyModules(), """[{"id_module":1,"module_code":"mares"}]""") }
+        val vm = vmSansJeu(ModeSaisie.PRO)
+        vm.valider()
+        assertEquals(EvenementParametres.Fermer, vm.evenement())
+        assertFalse(vm.jddManquant || vm.listeManquante || vm.observateurManquant, "aucune barre rouge")
+        vm.retour()
+        assertEquals(EvenementParametres.Fermer, vm.evenement())
+    }
+
+    @Test
+    fun des_jeux_non_charges_bloquent_les_parametres_malgre_les_protocoles() {
+        essai.services.monitoringCache.let { it.setJson(it.keyModules(), """[{"id_module":1,"module_code":"mares"}]""") }
+        val vm = vmSansJeu(ModeSaisie.PRO, dit = false)
+        vm.retour()
+        assertTrue((vm.evenement() as EvenementParametres.Toast).texte.startsWith("Complétez la configuration"))
+        assertTrue(vm.jddManquant)
+    }
+
+    @Test
+    fun en_saisie_simplifiee_des_jeux_non_charges_ne_se_disent_pas_absents() {
+        val vm = vmSansJeu(ModeSaisie.SIMPLIFIE, dit = false)
+        vm.valider()
+        assertTrue((vm.evenement() as EvenementParametres.Toast).texte.startsWith("Configuration incomplète"))
+    }
+
+    @Test
+    fun sans_jeu_ni_protocole_les_parametres_restent_bloques() {
+        val vm = vmSansJeu(ModeSaisie.PRO)
+        vm.retour()
+        assertTrue((vm.evenement() as EvenementParametres.Toast).texte.startsWith("Complétez la configuration"))
+        assertTrue(vm.jddManquant)
+    }
+
+    @Test
+    fun en_saisie_simplifiee_sans_jeu_le_message_mene_au_mode_pro() {
+        val vm = vmSansJeu(ModeSaisie.SIMPLIFIE)
+        vm.valider()
+        assertEquals(EvenementParametres.Toast(CONSEIL_SANS_JEU, longue = true), vm.evenement())
     }
 
     @Test

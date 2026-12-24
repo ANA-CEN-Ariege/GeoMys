@@ -489,6 +489,17 @@ class GeoNatureConfig(private val prefs: Settings, private val coffre: CoffreMot
         emptySet()
     }
 
+    /** Le serveur a répondu, au dernier chargement qui a pu le savoir, que ce compte n'a aucun jeu de
+     *  données où saisir dans OccTax. Faux tant qu'il n'a pas répondu : des caches vides ne disent pas
+     *  si le compte n'en a pas ou si leur chargement a échoué. */
+    var sansJeuOcctax: Boolean
+        get() = prefs.getBoolean("gn_occtax_sans_jeu", false)
+        set(v) = prefs.putBoolean("gn_occtax_sans_jeu", v)
+
+    /** Aucun jeu de données à proposer à un relevé d'OccTax, d'après la réponse du serveur
+     *  ([sansJeuOcctax]) : un chargement en échec ne suffit pas. */
+    val aucunJeuOcctax: Boolean get() = sansJeuOcctax && idsDatasetsOcctaxProposes().isEmpty()
+
     /** Le jeu de données par défaut des Paramètres s'il est encore proposé, sinon null : un jeu
      *  fantôme (retiré du serveur, devenu inactif ou non créable) ne s'impose à aucun relevé. */
     val idDatasetParDefaut: Int?

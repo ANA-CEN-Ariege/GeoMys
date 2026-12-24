@@ -108,7 +108,7 @@ Six fonds en ligne, au choix par le bouton « Changer fond » : **OpenStreetMap*
 
 - **Maps Manager** : téléchargement d'une zone (jusqu'à 200 km², jusqu'au zoom 17) pour un usage sans réseau, pour chacun des fonds en ligne. Un téléchargement s'annule. Une zone téléchargée n'expire pas : seul « Vider le cache » la supprime. L'occupation s'affiche sur un budget de référence d'1 Go, sans purge automatique. Le Maps Manager peut cibler un protocole des Suivis, pour cadrer sur ses sites et les afficher.
 - **Fonds hors-ligne importés** : un fichier **MBTiles** fourni par l'utilisateur s'importe et sert de fond sur toutes les cartes, sans aucun réseau.
-- **Position** : affichée en direct sur les cartes de saisie (multi-taxons, mono-taxon, OccHab), l'Explorer, le Maps Manager et la carte des Suivis ; toutes, sauf la carte des Suivis, ont un bouton de recentrage. Sous Android, l'application lit le `LocationManager` (fournisseur GPS, sinon réseau) et non le fournisseur de Google Play, pour garder les positions des récepteurs RTK externes (relayés par SW Maps, par exemple) qui passent par les positions fictives.
+- **Position** : affichée en direct sur les cartes de saisie (multi-taxons, mono-taxon, OccHab), l'Explorer, le Maps Manager et la carte des Suivis ; toutes ont un bouton de recentrage. Sous Android, l'application lit le `LocationManager` (fournisseur GPS, sinon réseau) et non le fournisseur de Google Play, pour garder les positions des récepteurs RTK externes (relayés par SW Maps, par exemple) qui passent par les positions fictives.
 
 ## Paramètres
 
@@ -133,7 +133,7 @@ Le bouton **Tester la connexion** vérifie les identifiants, affiche la version 
 
 **Liste de taxons partiellement chargée.** Chaque page d'une liste est redemandée en cas d'échec. Si la pagination s'interrompt quand même, les taxons déjà reçus sont gardés, mais la liste est marquée **incomplète** : Paramètres le signale avec son numéro et la saisie attend un nouveau chargement. Sans cela, l'application refuserait des espèces pourtant valides.
 
-**Garde de cohérence à l'accueil.** On ne peut démarrer une saisie que si la configuration est **complète et cohérente avec le serveur courant** : connexion renseignée **et** jeu de données, liste de taxons et observateur par défaut **réellement présents dans les caches** de ce serveur. Tant que ce n'est pas le cas, une pastille rouge s'affiche sur l'engrenage (un point vert une fois la configuration valide) et les boutons de saisie sont estompés.
+**Garde de cohérence à l'accueil.** On ne peut démarrer une saisie que si la configuration est **complète et cohérente avec le serveur courant** : connexion renseignée **et** jeu de données, liste de taxons et observateur par défaut **réellement présents dans les caches** de ce serveur. Tant que ce n'est pas le cas, une pastille rouge s'affiche sur l'engrenage (un point vert une fois la configuration valide) et les boutons de saisie sont estompés. Seule exception : un compte dont le serveur dit qu'il n'a aucun jeu de données d'OccTax, et dont des protocoles sont chargés, n'a pas ces trois choix à faire et n'ouvre que Monitoring.
 
 Changer de serveur vide les caches et les sélections qui en dépendent ; si l'ancien serveur avait des données ou des envois en attente, l'application le demande d'abord (« Changer de serveur ? »). Le bouton **Vider le cache** purge les données chargées sans toucher aux saisies en attente.
 

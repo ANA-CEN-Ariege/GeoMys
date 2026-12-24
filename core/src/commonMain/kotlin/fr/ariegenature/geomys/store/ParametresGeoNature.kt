@@ -133,6 +133,7 @@ fun GeoNatureConfig.reinitialiserSelectionsOcctax() {
     observateurDefautId = ""
     observateurDefautNom = ""
     datasetsCacheJson = ""
+    sansJeuOcctax = false
     listesCacheJson = ""
     observateursCacheJson = ""
     observateursOcchabCacheJson = ""

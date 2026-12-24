@@ -55,7 +55,7 @@ suspend fun ServicesGeoNature.resumeDonnees(): String = withContext(Dispatchers.
         append(" stations_serveur=").append(stationsServeur.count)
         append(" protocoles=").append(monitoringModules.countModulesEnCache())
         append(" occhab=").append(config.occhabDisponible)
-        append(" configuration_complete=").append(configurationComplete(config, taxRef))
+        append(" configuration_complete=").append(configurationComplete())
     }
 }
 

@@ -104,6 +104,7 @@ import fr.ariegenature.geomys.ui.composants.BoutonDialogueIos
 import fr.ariegenature.geomys.ui.composants.BoutonIos
 import fr.ariegenature.geomys.ui.composants.BoutonPlein
 import fr.ariegenature.geomys.ui.composants.BoutonTexte
+import fr.ariegenature.geomys.ui.composants.DemandeLocalisationALOuverture
 import fr.ariegenature.geomys.ui.composants.DialogueMaterialIos
 import fr.ariegenature.geomys.ui.composants.DialogueProgression
 import fr.ariegenature.geomys.ui.composants.DialogueSystemeAndroid
@@ -172,6 +173,7 @@ fun MapsManagerScreen(vm: MapsManagerViewModel, onAccueil: () -> Unit) {
     val portee = rememberCoroutineScope()
     // Sous iOS, le balayage depuis le bord ne quitte pas la carte : la maison du bandeau ramène à l'accueil.
     BalayageRetourIosDesactive()
+    DemandeLocalisationALOuverture(vm::reprendre)
     LifecycleResumeEffect(vm) {
         vm.reprendre()
         onPauseOrDispose { vm.suspendre() }

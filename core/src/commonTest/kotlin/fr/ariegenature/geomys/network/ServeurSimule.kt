@@ -126,6 +126,10 @@ internal class ServeurSimule {
         synchronized(verrou) { this.aiguillage = aiguillage }
     }
 
+    /** La réponse de l'aiguillage posé à [requete], pour qu'un autre serveur simulé s'y replie. */
+    suspend fun repondreA(requete: HttpRequestData): Reponse =
+        checkNotNull(synchronized(verrou) { aiguillage }) { "aucun aiguillage" }(requete)
+
     companion object {
         fun statut(code: Int, corps: String = "", vararg entetes: Pair<String, String>) =
             Reponse(code, corps, entetes.toList(), panne = false)

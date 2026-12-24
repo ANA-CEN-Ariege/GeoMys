@@ -98,6 +98,22 @@ class ListeIncompleteTest {
     }
 
     @Test
+    fun monitoring_seul_attend_les_taxons_mais_pas_les_selections_d_occtax() {
+        // Ticket n° 9.
+        val cfg = configValide().apply {
+            datasetsCacheJson = ""
+            datasetsCreablesOcctax = emptySet()
+            idDataset = ""
+        }
+        assertFalse(configurationComplete(cfg, taxRef, suivisSeuls = true), "rien n'est chargé")
+        poserDesTaxons()
+        assertFalse(configurationComplete(cfg, taxRef))
+        assertTrue(configurationComplete(cfg, taxRef, suivisSeuls = true))
+        taxRef.listesIncompletes = listOf(109)
+        assertFalse(configurationComplete(cfg, taxRef, suivisSeuls = true), "la liste d'un protocole, peut-être")
+    }
+
+    @Test
     fun cache_complet_la_configuration_est_complete() {
         poserDesTaxons()
         assertEquals(emptyList<Int>(), taxRef.listesIncompletes)

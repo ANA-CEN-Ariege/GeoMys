@@ -31,6 +31,7 @@ import fr.ariegenature.geomys.model.GeoNatureObservateur
 import fr.ariegenature.geomys.plateforme.ExecutionLongue
 import fr.ariegenature.geomys.store.GeoNatureConfig
 import fr.ariegenature.geomys.store.HabitatCacheStore
+import fr.ariegenature.geomys.store.ReglesSelectionOcctax
 import fr.ariegenature.geomys.store.StationsServeurCache
 import fr.ariegenature.geomys.store.TaxRefCache
 import fr.ariegenature.geomys.store.io.JSON_STOCKAGE
@@ -160,6 +161,9 @@ class SyncRunner(
             var protocolListIds: Set<Int> = emptySet()
             var toutesLesListes = false
             var listesSuivisLues = true
+            // Ce que le serveur a répondu sur les jeux de données d'OccTax ; null : pas de réponse.
+            var jeuxLus: List<GeoNatureDataset>? = null
+            var creablesLus: Set<Int>? = null
             coroutineScope {
                 val mod = async {
                     if (occtaxSeul) return@async ListesDesSuivis(emptySet(), false, lues = false)
@@ -183,17 +187,18 @@ class SyncRunner(
                 val ds = async {
                     try {
                         val r = browse.chargerDatasets(config)
+                        jeuxLus = r
                         if (r.isNotEmpty()) { config.datasetsCacheJson = listeVersJson(GeoNatureDataset.serializer(), r); null }
                         else "Aucun jeu de données"
                     } catch (e: CancellationException) { throw e
                     } catch (e: Exception) { detailErreurReseau(e) ?: "Erreur datasets" }
                 }
                 // Datasets CRÉABLES en Occtax (CRUVED C) — pour aligner la liste proposée sur le web.
-                // Best-effort : si indisponible, set vide = pas de restriction.
                 val dsCre = async {
                     // Un échec garde les créables précédents : vidés, plus aucun jeu ne serait proposé.
-                    browse.chargerIdsDatasetsCreables(config)?.let { config.datasetsCreablesOcctax = it }
-                    null
+                    // Sans précédents, aucun ne l'est, et Paramètres reste bloqué : l'échec se dit.
+                    creablesLus = browse.chargerIdsDatasetsCreables(config)?.also { config.datasetsCreablesOcctax = it }
+                    if (creablesLus == null && config.datasetsCreablesOcctax.isEmpty()) "non reçus" else null
                 }
                 val li = async {
                     try {
@@ -316,9 +321,12 @@ class SyncRunner(
                     "Observateurs" to obs.await(),
                     "Champs additionnels" to add.await(),
                     "Config champs OCCTAX" to set.await(),
-                    "Datasets créables" to dsCre.await(),
+                    "Droits de saisie sur les jeux de données" to dsCre.await(),
                 )
                 resultatsA.forEach { (nom, err) -> if (err != null) echecs += "$nom ($err)" }
+                // Monitoring s'ouvre sans les sélections d'OccTax si le compte n'a aucun jeu (ticket n° 9),
+                // pas si leur chargement a échoué : sans réponse, ce qu'on savait reste.
+                ReglesSelectionOcctax.aucunJeu(jeuxLus, creablesLus)?.let { config.sansJeuOcctax = it }
                 mod.await().let {
                     protocolListIds = it.ids
                     toutesLesListes = it.champSansListe

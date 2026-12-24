@@ -1379,3 +1379,20 @@ Signalé par des utilisateurs d'un autre serveur, sous Android, en saisie multi-
 - **Essayé par l'utilisateur sur l'A12** (debug, 14 décembre) : « c'est ok ». Pas essayé sur l'iPhone 16.
 
   MODES-SAISIE n'est pas concerné : les champs additionnels se comportent de même dans les deux modes.
+
+## 96. Monitoring seul : Paramètres se quitte ; la position sur les cartes des Suivis, d'OccHab et de Maps Manager (24 décembre)
+
+Tickets n° 9 et n° 8. Pas encore publié.
+
+- **Compte sans jeu de données d'OccTax (n° 9).** Paramètres exigeait un jeu de données, une liste et un observateur, qui ne servent qu'à OccTax, et le bouton « Monitoring » de l'accueil attendait la même chose.
+  - Un compte dont le serveur dit qu'il n'a aucun jeu de données d'OccTax où saisir, mais dont des protocoles sont chargés (`suivisSeuls`), n'a plus rien à y choisir : ni barre rouge, ni blocage. « Monitoring » s'ouvre, la pastille des Paramètres est verte. Les saisies OccTax et OccHab restent grisées.
+  - Les taxons restent exigés, et une liste incomplète bloque toujours.
+  - Dès qu'un jeu de données d'OccTax est proposé, rien ne change.
+  - Si les jeux de données n'ont pas pu être chargés, Paramètres reste bloqué, même avec des protocoles : des caches vides ne disent pas si le compte n'a aucun jeu ou si leur chargement a échoué. Le chargement enregistre donc la réponse du serveur (`sansJeuOcctax`) : aucun jeu visible, ou aucun où saisir. Un rechargement en échec garde la réponse précédente ; un changement de serveur ou de compte et « Vider le cache » l'oublient.
+  - Un compte sans jeu dont les données ont été chargées par la 2.2.6 ou avant doit les recharger une fois.
+  - Le compte-rendu du chargement signale maintenant les droits de saisie non reçus (« Droits de saisie sur les jeux de données (non reçus) ») quand le téléphone n'en a aucun : aucun jeu n'était alors proposé, sans explication.
+  - Retester sa connexion, sans jeu de données, ne masque plus le résumé du chargement.
+  - En saisie simplifiée, le mode d'une nouvelle installation, les protocoles ne se chargent pas : Paramètres reste bloqué, mais son message dit de choisir le mode Pro, puis de recharger les données.
+- **Position sur les cartes (n° 8).** La carte d'un protocole, d'un groupe de sites ou d'un site savait montrer la position, mais ne demandait pas l'autorisation de localisation : sous Android, elle restait sans position tant que l'autorisation n'avait pas été donnée ailleurs. La carte OccHab et Maps Manager avaient le même défaut. Les trois la demandent à leur ouverture (`DemandeLocalisationALOuverture`), une seule fois : pas de nouveau au retour d'une fiche ouverte par-dessus. Carte des Suivis : nouveau bouton « Centrer sur ma position », au-dessus du choix du fond, comme sur l'Explorer.
+- **Tests** : `SyncRunnerTest`, `ListeIncompleteTest`, `SelectionsObligatoiresTest`, `ChangementServeurTest`, `AccueilSimplifieTest`. La demande d'autorisation et le bouton de la carte n'ont pas de test automatique.
+- **Essayé sur un Galaxy S22 (Android 16, debug, 24 décembre)**, avec un vrai compte et l'autorisation retirée avant chaque essai : la demande s'affiche à l'ouverture de Maps Manager, de la carte OccHab et de la carte d'un protocole ; accordée, la position s'affiche. Carte des Suivis : après un refus, rien n'est redemandé au retour de la fiche d'un site, et « Centrer sur ma position » dit « Position GPS pas encore disponible » ; accordée, il recentre la carte. Compte limité à Monitoring (10 jeux de données pour les visites de Chronoventaire, aucun pour OccTax) : « Configuration complète » s'affiche, Paramètres se ferme, l'accueil n'active que Monitoring, et une nouvelle visite propose les 10 jeux de données (visite annulée, rien d'enregistré). Pas essayé : un compte à qui le serveur ne renvoie aucun jeu de données, un chargement en échec, l'iPhone.

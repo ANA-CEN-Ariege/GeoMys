@@ -82,6 +82,7 @@ import fr.ariegenature.geomys.ui.carte.collectionGeometries
 import fr.ariegenature.geomys.ui.carte.enPosition
 import fr.ariegenature.geomys.ui.carte.rememberStyleFond
 import fr.ariegenature.geomys.ui.composants.BoutonAlerte
+import fr.ariegenature.geomys.ui.composants.DemandeLocalisationALOuverture
 import fr.ariegenature.geomys.ui.composants.DialogueActions
 import fr.ariegenature.geomys.ui.composants.DialogueChoixLignesAndroid
 import fr.ariegenature.geomys.ui.composants.FilArianeSuivis
@@ -146,6 +147,7 @@ fun CarteSuiviScreen(
             }
         }
     }
+    DemandeLocalisationALOuverture(vm::reprendre)
     LifecycleResumeEffect(vm) {
         vm.reprendre()
         onPauseOrDispose { vm.suspendre() }
@@ -225,7 +227,7 @@ private fun Badge(titre: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** La carte, ses géométries et ses boutons : zoom en bas à gauche, fond en bas à droite. */
+/** La carte, ses géométries et ses boutons : zoom en bas à gauche, centrer et fond en bas à droite. */
 @Composable
 private fun Carte(vm: CarteSuiviViewModel) {
     val ios = estIos
@@ -307,7 +309,12 @@ private fun Carte(vm: CarteSuiviViewModel) {
                 portee.launch { etat.animerCamera(CameraUpdate(zoom = etat.cameraPosition.zoom - 1)) }
             })
         }
-        BoutonCarte(Res.drawable.ic_map, "Changer fond", StyleBoutonCarte.CONTROLE, vm::montrerChoixFond, Modifier.align(Alignment.BottomEnd).then(bas))
+        Column(Modifier.align(Alignment.BottomEnd).then(bas), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BoutonCarte(Res.drawable.ic_location_on, "Centrer sur ma position", StyleBoutonCarte.CONTROLE, {
+                vm.centrer()?.let { p -> portee.launch { etat.animerCamera(CameraUpdate(center = p.enPosition())) } }
+            }, teinteIos = CouleursGeoMys.primaire)
+            BoutonCarte(Res.drawable.ic_map, "Changer fond", StyleBoutonCarte.CONTROLE, vm::montrerChoixFond)
+        }
         // La mention des données, entre les boutons du bas.
         AttributionFond(vm.fond, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 60.dp))
     }

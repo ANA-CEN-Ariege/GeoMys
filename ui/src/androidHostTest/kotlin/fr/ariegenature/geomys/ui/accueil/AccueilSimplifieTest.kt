@@ -54,6 +54,34 @@ class AccueilSimplifieTest {
         assertTrue(etat.occhabDisponible)
     }
 
+    private fun compteAvecProtocole() = services.apply {
+        config.urlServeur = "https://exemple.test"
+        config.login = "u"
+        config.motDePasse = "p"
+        monitoringCache.setJson(monitoringCache.keyModules(), """[{"id_module":1,"module_code":"mares"}]""")
+    }
+
+    @Test
+    fun monitoring_seul_s_ouvre_sans_jeu_de_donnees_occtax() {
+        // Ticket n° 9 : le bouton Monitoring attendait les sélections d'OccTax.
+        compteAvecProtocole()
+        assertFalse(lireEtatAccueil(infos, services).suivisValides, "le serveur n'a pas dit que le compte n'a aucun jeu")
+        services.config.sansJeuOcctax = true
+        val etat = lireEtatAccueil(infos, services)
+        assertTrue(etat.monitoringDisponible)
+        assertTrue(etat.suivisValides)
+        assertFalse(etat.saisieValide, "OccTax reste grisé")
+    }
+
+    @Test
+    fun avec_un_jeu_occtax_a_choisir_monitoring_attend_les_selections() {
+        compteAvecProtocole()
+        services.config.sansJeuOcctax = true
+        services.config.datasetsCacheJson = """[{"id":5,"nom":"A","moduleCodes":["OCCTAX"]}]"""
+        services.config.datasetsCreablesOcctax = setOf(5)
+        assertFalse(lireEtatAccueil(infos, services).suivisValides)
+    }
+
     @Test
     fun en_saisie_simplifiee_ni_monitoring_ni_occhab() {
         occhabOuvert()

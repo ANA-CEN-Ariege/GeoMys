@@ -103,6 +103,7 @@ import fr.ariegenature.geomys.ui.composants.BoutonAlerte
 import fr.ariegenature.geomys.ui.composants.BoutonIos
 import fr.ariegenature.geomys.ui.composants.BoutonPlein
 import fr.ariegenature.geomys.ui.composants.BoutonVert
+import fr.ariegenature.geomys.ui.composants.DemandeLocalisationALOuverture
 import fr.ariegenature.geomys.ui.composants.DialogueActions
 import fr.ariegenature.geomys.ui.composants.DialogueAlerte
 import fr.ariegenature.geomys.ui.composants.DialogueProgression
@@ -166,6 +167,7 @@ private val FOND_BANDEAU = Color(0xA6000000)
 
 @Composable
 fun CarteOccHabScreen(vm: CarteOccHabViewModel, onAccueil: () -> Unit, onStation: () -> Unit) {
+    DemandeLocalisationALOuverture(vm::reprendre)
     LifecycleResumeEffect(vm) {
         vm.reprendre()
         onPauseOrDispose { vm.suspendre() }

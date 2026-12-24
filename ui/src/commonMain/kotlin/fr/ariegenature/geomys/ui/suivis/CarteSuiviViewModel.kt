@@ -30,9 +30,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fr.ariegenature.geomys.ServicesGeoNature
 import fr.ariegenature.geomys.carte.FondChoisi
+import fr.ariegenature.geomys.carte.ZoneHorsLigne
 import fr.ariegenature.geomys.carte.chargerFondChoisi
 import fr.ariegenature.geomys.carte.enregistrerFondChoisi
 import fr.ariegenature.geomys.geo.Emprise
+import fr.ariegenature.geomys.geo.LatLon
 import fr.ariegenature.geomys.monitoring.ActionCarte
 import fr.ariegenature.geomys.monitoring.AffichageSuivis
 import fr.ariegenature.geomys.monitoring.CarteSuivis
@@ -230,6 +232,14 @@ class CarteSuiviViewModel(
     fun choisirFond(choisi: FondChoisi) {
         fond = choisi
         enregistrerFondChoisi(services.preferences, choisi)
+    }
+
+    /** « Centrer » : la position reçue en direct, sinon la dernière connue du système ; sans position,
+     *  un message le dit. */
+    fun centrer(): LatLon? {
+        val position = tracker.positionConnue()
+        if (position == null) _evenements.trySend(EvenementCarteSuivi.Toast(ZoneHorsLigne.POSITION_INDISPONIBLE))
+        return position?.let { LatLon(it.latitude, it.longitude) }
     }
 
     /** La position s'affiche tant que la carte est à l'écran. Un parcours en cours (saisie OccTax)
