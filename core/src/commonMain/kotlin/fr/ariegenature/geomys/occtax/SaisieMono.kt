@@ -31,18 +31,20 @@ import fr.ariegenature.geomys.model.Taxon
 import fr.ariegenature.geomys.saisie.ChampsAdditionnels
 import fr.ariegenature.geomys.store.GeoNatureConfig
 import fr.ariegenature.geomys.util.FormatDate
+import fr.ariegenature.geomys.util.maintenantMillis
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** La saisie mono-taxon dans la [session] : chaque observation enregistrée est son propre relevé
  *  (sans `releveId`). [additionnelsIntercales] : les champs de relevé saisis dans l'écran intercalé,
- *  qui deviennent le défaut de toute la série. */
+ *  qui deviennent le défaut de toute la série ; [maintenant], l'horloge. */
 class SaisieMono(
     private val session: SessionSaisieOcctax,
     private val config: GeoNatureConfig,
     taxonInitial: Taxon,
     additionnelsIntercales: Map<String, String>? = null,
+    private val maintenant: () -> Long = ::maintenantMillis,
 ) {
     // Le déterminateur du web pour chaque taxon, caractérisation ouverte ou non.
     private val _modele = MutableStateFlow(EspeceReleve(taxonInitial, "", null, determinateur = determinateurParDefaut(config)))
@@ -99,6 +101,21 @@ class SaisieMono(
         private set
     var heureFin: String? = null
         private set
+
+    /** Chaque « + » prend l'heure du moment (ticket n° 6), tant que « Détails » n'a ni changé la date de la
+     *  série, ni changé ou effacé l'heure. */
+    private var heuresAuto = true
+
+    /** L'heure du moment montrée par « Détails » à son ouverture ([donneesDetails]) : validée telle quelle,
+     *  elle ne fige pas celle de la série. */
+    private var heureProposee: String? = null
+
+    /** L'heure d'un « + » fait à [creation], ou null : heure du serveur masquée, date ou heure choisie. Une
+     *  série reprise un autre jour garde la date de son relevé : l'heure du moment n'y irait pas. */
+    private fun heureDuMoment(creation: Long): String? = DetailsReleveFormulaire.heureTexte(creation).takeIf {
+        heuresAuto && DetailsReleveFormulaire.heureDeCreation(config) &&
+            DetailsReleveFormulaire.jourDe(dateDebut ?: creation) == DetailsReleveFormulaire.jourDe(creation)
+    }
     var observateursTexte: String? = null
         private set
     var typGrp: String = ""
@@ -171,8 +188,11 @@ class SaisieMono(
         habitatLabel = o.habitatReleveLabel
         dateDebut = o.dateDebutReleve
         dateFin = o.dateFinReleve
-        heureDebut = o.heureDebutReleve
-        heureFin = o.heureFinReleve
+        // L'heure de la création de [o] ne vaut que pour elle : chaque « + » prend la sienne. Sans heure, ou
+        // avec une heure saisie, la série continue de même.
+        heuresAuto = DetailsReleveFormulaire.heuresAuto(o)
+        heureDebut = o.heureDebutReleve.takeIf { !heuresAuto }
+        heureFin = o.heureFinReleve.takeIf { !heuresAuto }
         typGrp = o.typGrpReleve.orEmpty()
         champsExtra = o.champsReleveExtra - ALTITUDES
     }
@@ -189,8 +209,9 @@ class SaisieMono(
         habitatLabel = res.habitatLabel
         dateDebut = res.dateDebut
         dateFin = res.dateFin
-        heureDebut = res.heureDebut
-        heureFin = res.heureFin
+        heuresAuto = heureProposee != null && !res.dateModifiee && res.heureDebut == heureProposee && res.heureFin == heureProposee
+        heureDebut = res.heureDebut.takeIf { !heuresAuto }
+        heureFin = res.heureFin.takeIf { !heuresAuto }
         observateursTexte = res.observateursTexte
         typGrp = res.typGrp
         champsExtra = res.champsExtra
@@ -217,8 +238,14 @@ class SaisieMono(
         return r.caracterisationIncomplete(m) || r.denombrementIncomplet(m)
     }
 
-    /** Les valeurs de départ du dialogue « Détails du relevé » de la série. */
-    fun donneesDetails(): DonneesDetailsReleve = DonneesDetailsReleve(
+    /** Les valeurs de départ du dialogue « Détails du relevé » de la série ; son heure est celle du moment
+     *  tant que chaque « + » prend la sienne. */
+    fun donneesDetails(): DonneesDetailsReleve {
+        heureProposee = heureDuMoment(maintenant())
+        return donneesDetails(heureProposee)
+    }
+
+    private fun donneesDetails(heureAuto: String?): DonneesDetailsReleve = DonneesDetailsReleve(
         titre = "Détails du relevé",
         datasets = DetailsReleveFormulaire.datasets(config),
         idDataset = idDatasetEffectif(),
@@ -238,8 +265,9 @@ class SaisieMono(
         cdHab = cdHab,
         habitatLabel = habitatLabel,
         champsExtra = champsExtra,
-        heureDebut = heureDebut,
-        heureFin = heureFin,
+        heureDebut = heureAuto ?: heureDebut,
+        heureFin = heureAuto ?: heureFin,
+        heuresAuto = heureAuto != null,
         heureFinVisible = config.heureFinVisible,
         observateursEnTexte = config.occtaxObservateursEnTexte,
         observateursTexte = observateursTexte ?: DetailsReleveFormulaire.observateursTexteDepart(config),
@@ -251,7 +279,11 @@ class SaisieMono(
      *  enregistrés, sinon le défaut des paramètres). */
     fun observation(latitude: Double, longitude: Double): Observation {
         val m = _modele.value
-        return m.surObservation(Observation(espece = m.espece.ifEmpty { m.taxon.nomSingulier }, latitude = latitude, longitude = longitude)).copy(
+        val creation = maintenant()
+        // L'heure de ce « + », au début et à la fin comme le web.
+        val heureAuto = heureDuMoment(creation)
+        val base = Observation(espece = m.espece.ifEmpty { m.taxon.nomSingulier }, latitude = latitude, longitude = longitude, date = creation)
+        return m.surObservation(base).copy(
             additionalFieldsReleve = additionnelsReleve.ifEmpty {
                 ChampsAdditionnels.defautsChampsReleve(config.additionalFieldsOcctaxJson, idDatasetEffectif())
             },
@@ -265,8 +297,8 @@ class SaisieMono(
             habitatReleveLabel = habitatLabel,
             dateDebutReleve = dateDebut,
             dateFinReleve = dateFin,
-            heureDebutReleve = heureDebut,
-            heureFinReleve = heureFin,
+            heureDebutReleve = heureAuto ?: heureDebut,
+            heureFinReleve = heureAuto ?: heureFin,
             observateursReleveTxt = observateursTexte,
         )
     }

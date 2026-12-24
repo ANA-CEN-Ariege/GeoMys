@@ -94,12 +94,14 @@ actual fun ChampDateMonitoring(
     onChoix: (SelectionDateHeure) -> Unit,
     modifier: Modifier,
     onEffacer: (() -> Unit)?,
+    invite: String,
+    fondIos: Color,
 ) {
     if (affichage != null && onEffacer != null) {
         // Le « ✕ » encadré de la date de fin de « Détails du relevé ». Le sélecteur prend la place
         // restante : à sa taille propre, toute la largeur offerte, il repoussait la croix hors de la ligne.
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ChampDateMonitoring(mode, affichage, initiale, onChoix, Modifier.weight(1f), null)
+            ChampDateMonitoring(mode, affichage, initiale, onChoix, Modifier.weight(1f), null, invite, fondIos)
             BoutonCadreIos("xmark", CouleursGeoMys.rougePastille, "Effacer", onEffacer)
         }
         return
@@ -109,7 +111,7 @@ actual fun ChampDateMonitoring(
         // Sans valeur, le sélecteur montrerait maintenant sans l'avoir retenu : l'invite à la place.
         BoutonIos({ rappel(initiale) }, modifier, opaciteAppui = 0.6f) {
             Box(Modifier.background(FOND_PASTILLE, RoundedCornerShape(6.dp)).padding(horizontal = 11.dp, vertical = 6.dp)) {
-                Text(mode.invite, fontSize = 17.sp, color = CouleursGeoMys.jauneClair)
+                Text(invite, fontSize = 17.sp, color = CouleursGeoMys.jauneClair)
             }
         }
         return
@@ -134,7 +136,7 @@ actual fun ChampDateMonitoring(
         },
         modifier = modifier.size(taille),
         update = { selecteur ->
-            selecteur.backgroundColor = FOND_LIGNE_FORMULAIRE_IOS.versUIColor()
+            selecteur.backgroundColor = fondIos.versUIColor()
             selecteur.datePickerMode = when (mode) {
                 ModeDateHeure.DATE -> UIDatePickerMode.UIDatePickerModeDate
                 ModeDateHeure.HEURE -> UIDatePickerMode.UIDatePickerModeTime

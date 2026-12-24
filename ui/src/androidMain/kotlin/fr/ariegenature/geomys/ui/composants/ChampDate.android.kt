@@ -23,6 +23,7 @@ import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -32,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import fr.ariegenature.geomys.occtax.DetailsReleveFormulaire
 import fr.ariegenature.geomys.util.FormatDate
+import fr.ariegenature.geomys.util.maintenantMillis
 
 /** Les cases « dd/MM/yyyy » et « HH:mm » ; DatePickerDialog et TimePickerDialog du système, teintés
  *  par l'accent du thème de l'activité. */
@@ -57,6 +59,25 @@ actual fun ChampDateHeure(millis: Long, heures: Boolean, onChange: (Long) -> Uni
                 val (heure, minute) = DetailsReleveFormulaire.heureDe(valeur)
                 TimePickerDialog(contexte, { _, h, m -> rappel(DetailsReleveFormulaire.avecHeure(valeur, h, m)) }, heure, minute, true).show()
             }
+        }
+    }
+}
+
+@Composable
+actual fun ChampHeure(heure: String, onChange: (String) -> Unit, modifier: Modifier, fondIos: Color) {
+    val contexte = LocalContext.current
+    val valeur by rememberUpdatedState(heure)
+    val rappel by rememberUpdatedState(onChange)
+    Row(modifier) {
+        CaseDate(
+            heure.ifEmpty { DetailsReleveFormulaire.INVITE_HEURE },
+            couleur = if (heure.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+        ) {
+            val (h, m) = DetailsReleveFormulaire.heureLue(valeur) ?: DetailsReleveFormulaire.heureDe(maintenantMillis())
+            TimePickerDialog(contexte, { _, a, b -> rappel(DetailsReleveFormulaire.heureTexte(a, b)) }, h, m, true).show()
+        }
+        if (heure.isNotEmpty()) {
+            CaseDate("✕", couleur = MaterialTheme.colorScheme.error, contour = false, description = "Effacer") { rappel("") }
         }
     }
 }

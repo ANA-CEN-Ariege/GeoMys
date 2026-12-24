@@ -28,6 +28,7 @@ import fr.ariegenature.geomys.model.Observation
 import fr.ariegenature.geomys.model.Taxon
 import fr.ariegenature.geomys.saisie.ChampsAdditionnels
 import fr.ariegenature.geomys.store.GeoNatureConfig
+import fr.ariegenature.geomys.util.maintenantMillis
 import fr.ariegenature.geomys.util.uuidAleatoire
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -189,12 +190,13 @@ data class OuvertureReleve(
 
 /** Le relevé en cours de saisie : ses espèces et ses valeurs communes, enregistrés au fil de l'eau
  *  dans la [session]. Le relevé ouvert est décrit par [ouverture] ; [dernierTaxon] est le groupe
- *  mémorisé de la saisie précédente. */
+ *  mémorisé de la saisie précédente ; [maintenant], l'horloge. */
 class ReleveEnCours(
     private val session: SessionSaisieOcctax,
     private val config: GeoNatureConfig,
     ouverture: OuvertureReleve,
     dernierTaxon: Taxon?,
+    maintenant: () -> Long = ::maintenantMillis,
 ) : EspecesModifiables {
     private val _especes = MutableStateFlow<List<EspeceReleve>>(emptyList())
 
@@ -223,6 +225,10 @@ class ReleveEnCours(
     var heureDebut: String? = null
         private set
     var heureFin: String? = null
+        private set
+
+    /** Les heures sont celles de la création du relevé, ni saisies ni vidées dans « Détails ». */
+    var heuresAuto: Boolean = false
         private set
     var observateursTexte: String? = null
         private set
@@ -293,6 +299,7 @@ class ReleveEnCours(
             dateFin = premier.dateFinReleve
             heureDebut = premier.heureDebutReleve
             heureFin = premier.heureFinReleve
+            heuresAuto = DetailsReleveFormulaire.heuresAuto(premier)
             observateursTexte = premier.observateursReleveTxt
             typGrp = premier.typGrpReleve ?: ""
             champsExtra = premier.champsReleveExtra
@@ -334,6 +341,16 @@ class ReleveEnCours(
                 champsExtra = dc.champsExtra
                 if (additionnelsReleve.isEmpty()) additionnelsReleve = dc.additionnels
             }
+            // Ni date choisie ni heure commune : l'heure de la création, au début et à la fin comme le
+            // web (une heure de début y exige celle de fin). La date est fixée avec elle : un relevé ouvert
+            // à 23 h 50, sa première espèce ajoutée après minuit, serait parti à la date du lendemain.
+            if (!session.saisieAPosteriori && heureDebut == null && heureFin == null && DetailsReleveFormulaire.heureDeCreation(config)) {
+                val creation = maintenant()
+                dateDebut = creation
+                heureDebut = DetailsReleveFormulaire.heureTexte(creation)
+                heureFin = heureDebut
+                heuresAuto = true
+            }
         }
     }
 
@@ -372,6 +389,7 @@ class ReleveEnCours(
         habitatLabel = res.habitatLabel
         dateDebut = res.dateDebut
         dateFin = res.dateFin
+        heuresAuto = heuresAuto && !res.dateModifiee && res.heureDebut == heureDebut && res.heureFin == heureFin
         heureDebut = res.heureDebut
         heureFin = res.heureFin
         observateursTexte = res.observateursTexte

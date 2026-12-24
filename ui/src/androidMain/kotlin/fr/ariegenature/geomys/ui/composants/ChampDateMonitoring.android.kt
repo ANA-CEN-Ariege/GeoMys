@@ -55,11 +55,13 @@ actual fun ChampDateMonitoring(
     onChoix: (SelectionDateHeure) -> Unit,
     modifier: Modifier,
     onEffacer: (() -> Unit)?,
+    invite: String,
+    fondIos: Color,
 ) {
     if (affichage != null && onEffacer != null) {
         // Le « ✕ » rouge sans contour de la date de fin de « Détails du relevé ».
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ChampDateMonitoring(mode, affichage, initiale, onChoix, Modifier.weight(1f), null)
+            ChampDateMonitoring(mode, affichage, initiale, onChoix, Modifier.weight(1f), null, invite, fondIos)
             Spacer(Modifier.width(8.dp))
             CaseDate("✕", couleur = MaterialTheme.colorScheme.error, contour = false, description = "Effacer", onClick = onEffacer)
         }
@@ -73,7 +75,7 @@ actual fun ChampDateMonitoring(
         TimePickerDialog(contexte, { _, h, m -> rappel(base.copy(heure = h, minute = m)) }, base.heure, base.minute, true).show()
     }
     Text(
-        affichage ?: mode.invite,
+        affichage ?: invite,
         fontSize = 16.sp,
         color = if (affichage != null) couleurs.onSurface else couleurs.onSurfaceVariant,
         modifier = modifier

@@ -39,6 +39,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 
 /** [SaisieMono] : l'observation de chaque « + », les détails de la série, la parité avec le
  *  relevé multi-taxons. */
@@ -298,5 +301,84 @@ class SaisieMonoTest {
         assertEquals("R" to 0, SaisieMono.ficheAOuvrir(premiere, toutes))
         assertEquals("R" to 1, SaisieMono.ficheAOuvrir(ajoutee, toutes))
         assertEquals(null to 0, SaisieMono.ficheAOuvrir(seule.copy(releveId = ""), toutes))
+    }
+
+    // ── L'heure de chaque « + » (ticket n° 6) ──
+
+    /** Le [jour] décembre 2026 à [heure] h [minute], à l'heure du téléphone. */
+    private fun le(jour: Int, heure: Int, minute: Int): Long =
+        LocalDateTime(2026, 12, jour, heure, minute).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+
+    private fun details(heure: String?, date: Long, modifiee: Boolean) = DetailsReleveResult(
+        idDataset = 12, idsObservateurs = emptyList(), nomsObservateurs = emptyList(), additionnels = emptyMap(),
+        dateDebut = date, dateFin = date, dateModifiee = modifiee, heureDebut = heure, heureFin = heure,
+    )
+
+    @Test
+    fun chaque_plus_prend_son_heure() = runTest {
+        config.dateAvecHeures = true
+        var maintenant = le(24, 14, 5)
+        val mono = SaisieMono(session(), config, Taxon.OISEAU) { maintenant }
+        val premiere = mono.enregistrer(42.9, 1.6)
+        maintenant = le(24, 14, 20)
+        // « Détails » montre l'heure du moment ; validés tels quels, chaque « + » prend toujours la sienne.
+        val donnees = mono.donneesDetails()
+        assertEquals("14:20" to "14:20", donnees.heureDebut to donnees.heureFin)
+        assertTrue(donnees.heuresAuto)
+        mono.appliquerDetails(details(heure = "14:20", date = le(24, 14, 20), modifiee = false))
+        maintenant = le(24, 14, 35)
+        val seconde = mono.enregistrer(42.9, 1.6)
+        assertEquals(listOf("14:05", "14:35"), listOf(premiere, seconde).map { it.heureDebutReleve })
+        assertEquals(listOf("14:05", "14:35"), listOf(premiere, seconde).map { it.heureFinReleve })
+        assertEquals(le(24, 14, 5), premiere.date)
+        // Minuit passé, la date validée est celle de la veille : pas l'heure du moment.
+        maintenant = le(25, 0, 10)
+        assertNull(mono.enregistrer(42.9, 1.6).heureDebutReleve)
+    }
+
+    @Test
+    fun pas_d_heure_du_moment_sans_le_champ_du_serveur_ni_avec_une_date_ou_une_heure_choisie() = runTest {
+        val session = session()
+        assertNull(SaisieMono(session, config, Taxon.OISEAU) { le(24, 14, 5) }.enregistrer(42.9, 1.6).heureDebutReleve)
+        config.dateAvecHeures = true
+        val passee = SaisieMono(session, config, Taxon.OISEAU) { le(24, 14, 5) }
+        passee.appliquerDetails(details(heure = null, date = le(3, 14, 5), modifiee = true))
+        assertNull(passee.enregistrer(42.9, 1.6).heureDebutReleve)
+        val saisie = SaisieMono(session, config, Taxon.OISEAU) { le(24, 14, 5) }
+        saisie.appliquerDetails(details(heure = "08:00", date = le(24, 14, 0), modifiee = false))
+        assertEquals("08:00", saisie.enregistrer(42.9, 1.6).heureDebutReleve)
+    }
+
+    @Test
+    fun l_heure_effacee_dans_les_details_de_la_serie_ne_revient_pas() = runTest {
+        config.dateAvecHeures = true
+        val session = session()
+        val mono = SaisieMono(session, config, Taxon.OISEAU) { le(24, 14, 5) }
+        mono.donneesDetails()
+        mono.appliquerDetails(details(heure = null, date = le(24, 14, 5), modifiee = false))
+        val sansHeure = mono.enregistrer(42.9, 1.6)
+        assertNull(sansHeure.heureDebutReleve)
+        assertNull(mono.donneesDetails().heureDebut, "ni dans « Détails » rouverts")
+        // Ni avec « Continuer la saisie ».
+        val reprise = SaisieMono(session, config, Taxon.OISEAU) { le(24, 15, 30) }
+        reprise.reprendreDetails(sansHeure)
+        assertNull(reprise.enregistrer(42.9, 1.6).heureDebutReleve)
+    }
+
+    @Test
+    fun la_serie_reprise_ne_recopie_que_les_heures_saisies() = runTest {
+        config.dateAvecHeures = true
+        val session = session()
+        val auto = SaisieMono(session, config, Taxon.OISEAU) { le(24, 14, 5) }.enregistrer(42.9, 1.6)
+        val reprise = SaisieMono(session, config, Taxon.OISEAU) { le(24, 15, 30) }
+        reprise.reprendreDetails(auto)
+        assertEquals("15:30", reprise.enregistrer(42.9, 1.6).heureDebutReleve, "l'heure de l'autre « + » n'était que la sienne")
+        val autre = SaisieMono(session, config, Taxon.OISEAU) { le(24, 15, 30) }
+        autre.reprendreDetails(auto.copy(heureDebutReleve = "08:00", heureFinReleve = "09:00"))
+        assertEquals("08:00" to "09:00", autre.enregistrer(42.9, 1.6).let { it.heureDebutReleve to it.heureFinReleve })
+        // Une série datée d'un autre jour, reprise aujourd'hui.
+        val passee = SaisieMono(session, config, Taxon.OISEAU) { le(24, 15, 30) }
+        passee.reprendreDetails(auto.copy(dateDebutReleve = le(3, 14, 5), heureDebutReleve = null, heureFinReleve = null))
+        assertNull(passee.enregistrer(42.9, 1.6).heureDebutReleve)
     }
 }

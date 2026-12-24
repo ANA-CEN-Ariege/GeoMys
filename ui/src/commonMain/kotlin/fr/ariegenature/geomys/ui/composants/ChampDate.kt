@@ -54,6 +54,19 @@ expect fun ChampDateHeure(
     fondIos: Color = CouleursGeoMys.fondBas,
 )
 
+/** Une heure facultative, « hh:mm » ou vide, à côté de sa date (ticket n° 6) : le sélecteur du système
+ *  la choisit, le « ✕ » l'efface ; [onChange] reçoit « hh:mm », ou "" une fois effacée. Vide,
+ *  l'invite « hh:mm », et le sélecteur s'ouvre sur maintenant.
+ *  - Android : la case de [ChampDateHeure], qui ouvre TimePickerDialog (24 h) ;
+ *  - iOS : le champ d'heure des Suivis ([ChampDateMonitoring]), sur [fondIos]. */
+@Composable
+expect fun ChampHeure(
+    heure: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    fondIos: Color = CouleursGeoMys.fondBas,
+)
+
 /** Android : une case du dialogue « Détails du relevé » (jour, heure, « ＋ » de la date de fin), et
  *  le « ＋ » des profondeurs d'une station :
  *  TextView de 15 sp, marges de 10 × 8 dp, contour de 1 dp colorOnSurfaceVariant aux coins de

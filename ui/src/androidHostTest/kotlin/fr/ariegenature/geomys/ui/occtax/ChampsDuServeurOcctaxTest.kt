@@ -194,7 +194,7 @@ class ChampsDuServeurOcctaxTest {
     @Test
     fun dates_et_heures_se_recopient_tant_qu_on_n_y_a_pas_touche() {
         val etat = EtatDetailsReleve(donneesReleve(), services.nomenclatures, MainScope()) { emptyList() }
-        // Le « + » du web, fermé au départ : la date de fin et les heures dessous.
+        // Le « + » du web, fermé au départ : la date et l'heure de fin dessous.
         assertFalse(etat.plusOuvert)
         assertEquals(JOUR_1, etat.fin)
         etat.changerDebut(JOUR_2)
@@ -213,6 +213,68 @@ class ChampsDuServeurOcctaxTest {
         assertNull(message)
         assertEquals("8:45", assertNotNull(resultat).heureDebut)
         assertEquals("9:00", resultat.heureFin)
+    }
+
+    /** Le « + » ne montre que la date et l'heure de fin : ouvert d'emblée si elles diffèrent du début. */
+    @Test
+    fun le_plus_ne_s_ouvre_que_sur_une_fin_distincte() {
+        fun etat(d: DonneesDetailsReleve) = EtatDetailsReleve(d, services.nomenclatures, MainScope()) { emptyList() }
+        // La même heure au début et à la fin : l'heure de fin, cachée, suit celle de début.
+        etat(donneesReleve().copy(heureDebut = "14:05", heureFin = "14:05")).let { e ->
+            assertFalse(e.plusOuvert)
+            e.saisirHeureDebut("15:00")
+            assertEquals("15:00", e.heureFin)
+            assertNull(e.valider().second)
+        }
+        etat(donneesReleve().copy(heureDebut = "14:05", heureFin = "16:00")).let { e ->
+            assertTrue(e.plusOuvert)
+            e.saisirHeureDebut("15:00")
+            assertEquals("16:00", e.heureFin)
+        }
+        assertTrue(etat(donneesReleve().copy(dateFin = JOUR_2)).plusOuvert)
+        assertFalse(etat(donneesReleve().copy(avecFin = false, heureFinVisible = false)).finVisible, "ni date ni heure de fin : pas de « + »")
+    }
+
+    /** L'heure posée à la création du relevé (ticket n° 6) : à côté de la date, et facile à ôter. */
+    @Test
+    fun l_heure_de_la_creation_s_en_va_avec_la_date_et_s_efface() {
+        fun etat() = EtatDetailsReleve(
+            donneesReleve().copy(heureDebut = "14:05", heureFin = "14:05", heuresAuto = true), services.nomenclatures, MainScope(),
+        ) { emptyList() }
+        etat().let { e ->
+            assertFalse(e.plusOuvert, "l'heure de fin, la même, reste sous le « + »")
+            assertEquals("14:05", assertNotNull(e.valider().first).heureDebut)
+        }
+        // Une autre date : plus d'heure, et une heure tapée se recopie comme sur un relevé sans heure.
+        etat().let { e ->
+            e.changerDebut(JOUR_2)
+            assertEquals("" to "", e.heureDebut to e.heureFin)
+            assertNull(assertNotNull(e.valider().first).heureDebut)
+            e.saisirHeureFin("9:00")
+            assertEquals("9:00", e.heureDebut)
+            e.changerDebut(JOUR_3)
+            assertEquals("9:00", e.heureDebut, "une heure tapée reste quand la date change")
+        }
+        etat().let { e ->
+            e.changerFin(JOUR_2)
+            assertEquals("" to "", e.heureDebut to e.heureFin, "la date de fin aussi")
+        }
+        // La date touchée sans changer ne l'ôte pas.
+        etat().let { e ->
+            e.changerDebut(JOUR_1)
+            assertEquals("14:05", e.heureDebut)
+        }
+        // L'heure de début effacée ou changée emporte celle de fin ; celle de fin seule laisse le début.
+        etat().let { e ->
+            e.saisirHeureDebut("")
+            val resultat = assertNotNull(e.valider().first)
+            assertNull(resultat.heureDebut)
+            assertNull(resultat.heureFin)
+        }
+        etat().let { e ->
+            e.saisirHeureFin("14:40")
+            assertEquals("14:05" to "14:40", e.heureDebut to e.heureFin)
+        }
     }
 
     @Test

@@ -34,6 +34,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 
 /** [ReleveEnCours] : reprise d'un relevé, valeurs de départ, enregistrement au fil de l'eau. */
 class ReleveEnCoursTest {
@@ -266,5 +269,87 @@ class ReleveEnCoursTest {
         assertTrue(releve.dateAChoisir())
         releve.appliquerDetails(DetailsReleveResult(idDataset = 12, idsObservateurs = emptyList(), nomsObservateurs = emptyList(), additionnels = emptyMap(), dateDebut = 1_792_400_000_000L))
         assertFalse(releve.dateAChoisir(), "posée par « Détails »")
+    }
+
+    // ── L'heure de la création (ticket n° 6) ──
+
+    /** Le [jour] décembre 2026 à [heure] h [minute], à l'heure du téléphone. */
+    private fun le(jour: Int, heure: Int, minute: Int): Long =
+        LocalDateTime(2026, 12, jour, heure, minute).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+
+    private fun SessionSaisieOcctax.nouveauA(maintenant: () -> Long) =
+        ReleveEnCours(this, config, OuvertureReleve(geometrie = polygone), null, maintenant)
+
+    private fun details(heure: String?, date: Long, modifiee: Boolean = false) = DetailsReleveResult(
+        idDataset = 9, idsObservateurs = emptyList(), nomsObservateurs = emptyList(), additionnels = emptyMap(),
+        dateDebut = date, dateFin = date, dateModifiee = modifiee, heureDebut = heure, heureFin = heure,
+    )
+
+    @Test
+    fun un_nouveau_releve_prend_l_heure_de_sa_creation() = runTest {
+        config.dateAvecHeures = true
+        val session = session()
+        var heure = le(24, 23, 50)
+        val releve = session.nouveauA { heure }
+        assertTrue(releve.heuresAuto)
+        // Sa première espèce après minuit : la date reste celle de l'heure, la veille.
+        heure = le(25, 0, 10)
+        releve.ajouter(Taxon.OISEAU, "Chevêche d'Athéna", 3511)
+        val obs = session.observations.value.single()
+        assertEquals("23:50" to "23:50", obs.heureDebutReleve to obs.heureFinReleve)
+        assertEquals(le(24, 23, 50), obs.dateDebutReleve)
+        assertFalse(session.saisieAPosteriori, "la date n'a pas été choisie")
+        // Repris, le relevé garde son heure, encore celle de sa création.
+        val repris = ReleveEnCours(session, config, OuvertureReleve(releveId = releve.releveId), null) { le(26, 9, 0) }
+        assertEquals("23:50", repris.heureDebut)
+        assertTrue(repris.heuresAuto)
+    }
+
+    @Test
+    fun pas_d_heure_de_creation_sans_le_champ_du_serveur_ni_avec_une_date_choisie() = runTest {
+        val session = session()
+        fun nouveau() = session.nouveauA { le(24, 14, 5) }
+        config.dateAvecHeures = false
+        nouveau().let { assertNull(it.heureDebut, "le serveur ne montre pas l'heure"); assertNull(it.dateDebut) }
+        config.dateAvecHeures = true
+        assertEquals("14:05", nouveau().heureDebut)
+        config.formFieldsJson = """{"hour_min":false,"hour_max":true}"""
+        assertNull(nouveau().heureDebut, "`form_fields.hour_min` à faux")
+        config.formFieldsJson = ""
+        config.occtaxDateDuJour = false
+        nouveau().let { assertNull(it.heureDebut, "la date reste à choisir"); assertTrue(it.dateAChoisir()) }
+        config.occtaxDateDuJour = true
+        session.definirDateAPosteriori(le(3, 10, 0), le(3, 10, 0))
+        assertNull(nouveau().heureDebut, "une date passée n'a pas l'heure du moment")
+    }
+
+    @Test
+    fun les_heures_communes_priment_sur_celle_de_la_creation() = runTest {
+        config.dateAvecHeures = true
+        val session = session()
+        session.definirDetailsCommuns(details(heure = null, date = le(24, 8, 0)))
+        assertEquals("14:05", session.nouveauA { le(24, 14, 5) }.heureDebut, "aucune heure commune")
+        session.definirDetailsCommuns(details(heure = "07:30", date = le(24, 8, 0)))
+        session.nouveauA { le(24, 14, 5) }.let {
+            assertEquals("07:30", it.heureDebut)
+            assertFalse(it.heuresAuto)
+        }
+    }
+
+    @Test
+    fun une_heure_effacee_dans_les_details_ne_revient_pas() = runTest {
+        config.dateAvecHeures = true
+        val session = session()
+        val releve = session.nouveauA { le(24, 14, 5) }
+        releve.ajouter(Taxon.OISEAU, "Merle noir", 4117)
+        // Validés tels quels : l'heure est toujours celle de la création.
+        releve.appliquerDetails(details(heure = "14:05", date = le(24, 14, 5)))
+        assertTrue(releve.heuresAuto)
+        releve.appliquerDetails(details(heure = null, date = le(24, 14, 5)))
+        assertFalse(releve.heuresAuto)
+        releve.ajouter(Taxon.OISEAU, "Pinson des arbres", 4564)
+        assertTrue(session.observations.value.all { it.heureDebutReleve == null && it.heureFinReleve == null })
+        val repris = ReleveEnCours(session, config, OuvertureReleve(releveId = releve.releveId), null) { le(24, 16, 0) }
+        assertNull(repris.heureDebut)
     }
 }

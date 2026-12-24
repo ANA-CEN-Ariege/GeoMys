@@ -1417,3 +1417,16 @@ Ticket n° 5 : « + » proposait aussitôt « Valider ce point » sans rien mont
 - OccHab n'est pas concerné : une station exige un point posé.
 - **Tests** : `PointAuCentreTest` (3). Suites passées : `core` (1 286) et `ui` (201).
 - **Essayé sur un Galaxy S22 (Android 16, debug, 24 décembre)** : « + », carte déplacée, toucher, glisser, mode ligne, « Annuler ». Pas essayé sur iPhone.
+
+## 99. OccTax : l'heure du relevé se remplit seule, à côté de sa date (24 décembre)
+
+Ticket n° 6 : l'heure d'un relevé n'était enregistrée que si on la tapait, sous le « + » des détails. Pas encore publié.
+
+- **Un nouveau relevé prend l'heure de sa création**, au début et à la fin : le web refuse une heure de début sans heure de fin et recopie l'une dans l'autre. Conditions : le serveur montre l'heure de début (`heuresVisibles`) et propose la date du jour, et la date n'a pas été choisie. Sinon, pas d'heure, comme avant. Une heure des détails communs l'emporte.
+- **La date est fixée avec l'heure** : un relevé ouvert à 23 h 50 dont la première espèce est ajoutée après minuit garde la date de la veille.
+- **Changer la date retire l'heure automatique** ; on peut en choisir une. Une heure choisie reste. Une heure effacée ne revient pas, ni sur les espèces suivantes, ni au relevé rouvert.
+- **Mono-taxon** : chaque « + » est un relevé et prend l'heure du moment. Les détails de la série la montrent : validée telle quelle, chaque « + » garde la sienne ; choisie, elle vaut pour toute la série ; effacée, aucun « + » n'en a. « Continuer la saisie » poursuit de même ; si le dernier relevé porte la date d'un autre jour, sans heure choisie, les suivants n'en ont pas.
+- **Champs** (demande du 24 décembre) : l'heure de début est à côté de la date de début, celle de fin à côté de la date de fin (`ChampHeure`). Toucher l'heure ouvre le sélecteur du système, « ✕ » l'efface ; on ne la tape plus au clavier. Le « + » ne montre plus que la date et l'heure de fin ; il est ouvert d'emblée si elles diffèrent du début. Une heure de fin égale à celle de début la suit. iOS : le sélecteur d'heure des Suivis, sur la ligne de la date.
+- La saisie enregistrée ne dit pas si l'heure est automatique ou choisie : une heure est tenue pour automatique si début et fin sont égaux à l'heure de la date du relevé ou de l'observation (`heuresAuto`).
+- **Tests** : `ReleveEnCoursTest`, `SaisieMonoTest`, `DetailsReleveFormulaireTest`, `ChampsDuServeurOcctaxTest`. Suites passées : `core` (1 295) et `ui` (203).
+- **Essayé sur un Galaxy S22 (Android 16, debug, 24 décembre)**, sur un serveur qui montre les heures : heure du moment à côté de la date sur un nouveau relevé et dans les détails d'une série mono-taxon ; date et heure de fin sous le « + » ; heure choisie dans l'horloge, puis effacée ; date changée, l'heure s'en va, puis une autre est choisie. Rien n'a été enregistré ni envoyé. Pas compilé ni essayé pour iPhone.

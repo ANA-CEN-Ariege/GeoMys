@@ -262,4 +262,14 @@ class DetailsReleveFormulaireTest {
         val memeJeu = DetailsReleveFormulaire.resultat(d, 4 to "Opportuniste (4)", emptyList(), mapOf("strate" to "arborée"), "", null, "", emptyMap(), emptyMap(), 1L to 1L, false)
         assertEquals(mapOf("strate" to "arborée"), memeJeu.additionnels, "le jeu qui le définit : la valeur saisie")
     }
+
+    @Test
+    fun le_selecteur_s_ouvre_sur_l_heure_ecrite() {
+        assertEquals(8 to 5, DetailsReleveFormulaire.heureLue("08:05"))
+        assertEquals(8 to 30, DetailsReleveFormulaire.heureLue("8:30:15"), "les secondes d'une ancienne saisie")
+        assertEquals(14 to 30, DetailsReleveFormulaire.heureLue("1430"))
+        assertNull(DetailsReleveFormulaire.heureLue(""))
+        assertNull(DetailsReleveFormulaire.heureLue("25:00"))
+        assertEquals("08:05", DetailsReleveFormulaire.heureTexte(8, 5))
+    }
 }

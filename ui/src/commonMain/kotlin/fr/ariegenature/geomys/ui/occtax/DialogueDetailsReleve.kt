@@ -32,12 +32,11 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
@@ -84,6 +83,7 @@ import fr.ariegenature.geomys.ui.composants.BoutonCadreIos
 import fr.ariegenature.geomys.ui.composants.BoutonIos
 import fr.ariegenature.geomys.ui.composants.CaseDate
 import fr.ariegenature.geomys.ui.composants.ChampDateHeure
+import fr.ariegenature.geomys.ui.composants.ChampHeure
 import fr.ariegenature.geomys.ui.composants.ChampJour
 import fr.ariegenature.geomys.ui.composants.ChampTexteFormulaire
 import fr.ariegenature.geomys.ui.composants.ClavierNombresEtPonctuation
@@ -184,7 +184,8 @@ class EtatDetailsReleve(
         observateurs.removeAll { it.first == id }
     }
 
-    // ── Dates et heures, comme le web : le « + » révèle la date de fin et les heures, facultatives ;
+    // ── Dates et heures, comme le web, chaque heure à côté de sa date (demande du 24 décembre 2026) : le
+    // « + » révèle la date et l'heure de fin, facultatives ;
     // choisir une date (ou taper une heure) recopie l'autre tant qu'on n'y a pas touché
     // (synchronizeMax / synchronizeMin) ──
 
@@ -206,16 +207,25 @@ class EtatDetailsReleve(
      *  défaut, comme sur le web. */
     val dateDebutVisible = champFormVisible(donnees.formFieldsJson, "date_min")
 
-    /** Le « + » est-il ouvert ? D'emblée si le relevé porte une date de fin distincte ou une heure. */
-    var plusOuvert by mutableStateOf(
-        (donnees.dateFin != null && donnees.dateFin != donnees.dateDebut) || donnees.heureDebut != null || donnees.heureFin != null,
-    )
-        private set
-
     private var debutTouche = false
+
+    // Une fin distincte du début ne le suit plus ; égale, elle le suit encore, vidée avec lui.
     private var finTouchee = donnees.dateFin != null && donnees.dateFin != donnees.dateDebut
     private var heureDebutTouchee = donnees.heureDebut != null
-    private var heureFinTouchee = donnees.heureFin != null
+    private var heureFinTouchee = donnees.heureFin != null && donnees.heureFin != donnees.heureDebut
+
+    /** Les heures sont celles de la création du relevé ([DonneesDetailsReleve.heuresAuto]) : elles s'en
+     *  vont si une date change (ticket n° 6). */
+    private var heuresAuto = donnees.heuresAuto
+
+    /** Le « + » a quelque chose à montrer : la date de fin ou l'heure de fin. */
+    val finVisible: Boolean = donnees.avecFin || donnees.heureFinVisible
+
+    /** Le « + » est-il ouvert ? D'emblée si le relevé porte une date ou une heure de fin distincte. */
+    var plusOuvert by mutableStateOf(finTouchee || heureFinTouchee)
+        private set
+
+    val descriptionPlus: String get() = if (plusOuvert) "Masquer la date et l'heure de fin" else "Date et heure de fin"
 
     /** Le début a-t-il vraiment changé ? (saisie a posteriori) */
     private var dateModifiee = false
@@ -224,14 +234,27 @@ class EtatDetailsReleve(
         plusOuvert = !plusOuvert
     }
 
+    private fun oublierHeuresAuto() {
+        if (!heuresAuto) return
+        heuresAuto = false
+        heureDebut = ""
+        heureFin = ""
+        heureDebutTouchee = false
+        heureFinTouchee = false
+    }
+
     fun changerDebut(millis: Long) {
-        if (millis != debut) dateModifiee = true
+        if (millis != debut) {
+            dateModifiee = true
+            oublierHeuresAuto()
+        }
         debut = millis
         debutTouche = true
         if (!finTouchee) fin = millis
     }
 
     fun changerFin(millis: Long) {
+        if (millis != fin) oublierHeuresAuto()
         fin = millis
         finTouchee = true
         if (!debutTouche && millis != debut) {
@@ -241,12 +264,14 @@ class EtatDetailsReleve(
     }
 
     fun saisirHeureDebut(texte: String) {
+        heuresAuto = false
         heureDebut = texte
         heureDebutTouchee = true
         if (!heureFinTouchee) heureFin = texte
     }
 
     fun saisirHeureFin(texte: String) {
+        heuresAuto = false
         heureFin = texte
         heureFinTouchee = true
         if (!heureDebutTouchee) heureDebut = texte
@@ -518,27 +543,18 @@ private fun ContenuAndroid(e: EtatDetailsReleve) {
             }
         }
 
-        if (e.dateDebutVisible) TitreAndroid(DetailsReleveFormulaire.LIBELLE_DATE_DEBUT)
-        Row(Modifier.padding(top = if (e.dateDebutVisible) 0.dp else 8.dp, bottom = 8.dp)) {
-            if (e.dateDebutVisible) {
-                ChampDateReleve(e.debut, e::changerDebut)
-                Spacer(Modifier.width(8.dp))
-            }
-            CaseDate(if (e.plusOuvert) "−" else "＋", description = if (e.plusOuvert) "Masquer la date de fin et les heures" else "Date de fin et heures", onClick = e::basculerPlus)
-        }
-        if (e.plusOuvert) {
-            if (d.avecFin) {
-                TitreAndroid(DetailsReleveFormulaire.LIBELLE_DATE_FIN)
-                Row(Modifier.padding(bottom = 8.dp)) { ChampDateReleve(e.fin, e::changerFin) }
-            }
-            if (d.heures) {
-                TitreAndroid(DetailsReleveFormulaire.LIBELLE_HEURE_DEBUT)
-                ChampHeureAndroid(e.heureDebut, e::saisirHeureDebut)
-            }
-            if (d.heureFinVisible) {
-                TitreAndroid(DetailsReleveFormulaire.LIBELLE_HEURE_FIN)
-                ChampHeureAndroid(e.heureFin, e::saisirHeureFin)
-            }
+        DateEtHeureAndroid(
+            DetailsReleveFormulaire.LIBELLE_DATE_DEBUT.takeIf { e.dateDebutVisible }, { ChampDateReleve(e.debut, e::changerDebut) },
+            DetailsReleveFormulaire.LIBELLE_HEURE_DEBUT.takeIf { d.heures }, e.heureDebut, e::saisirHeureDebut,
+            bouton = if (!e.finVisible) null else {
+                { CaseDate(if (e.plusOuvert) "−" else "＋", description = e.descriptionPlus, onClick = e::basculerPlus) }
+            },
+        )
+        if (e.plusOuvert && e.finVisible) {
+            DateEtHeureAndroid(
+                DetailsReleveFormulaire.LIBELLE_DATE_FIN.takeIf { d.avecFin }, { ChampDateReleve(e.fin, e::changerFin) },
+                DetailsReleveFormulaire.LIBELLE_HEURE_FIN.takeIf { d.heureFinVisible }, e.heureFin, e::saisirHeureFin,
+            )
         }
 
         for (cle in listOf("altitude_min", "altitude_max", "depth_min", "depth_max")) e.simple(cle)?.let { SimpleAndroid(e, it) }
@@ -575,19 +591,31 @@ private fun SimpleAndroid(e: EtatDetailsReleve, champ: Triple<String, String, Bo
     ChampSimple(e, champ.first, champ.third, indication)
 }
 
-/** Une heure du relevé : texte libre « hh:mm », comme le web. */
+/** Une date du relevé et son heure côte à côte, chacune sous son titre, puis [bouton] ; à la ligne si
+ *  la largeur manque (grands caractères). Une heure mal formée porte la barre rouge, comme sur le web. */
 @Composable
-private fun ChampHeureAndroid(valeur: String, onChange: (String) -> Unit) {
-    // Une heure mal formée porte la barre rouge, comme sur le web.
-    Box(Modifier.fillMaxWidth().barreChampObligatoire(DetailsReleveFormulaire.heureMalFormee(valeur))) {
-        ChampTexteFormulaire(
-            valeur,
-            // Le pavé numérique n'a pas de « : » : « 1430 » ou « 14.30 » se lisent 14:30 (normaliserHeure).
-            { onChange(it.filter { c -> c.isDigit() || c == ':' || c == '.' || c == 'h' || c == 'H' }) },
-            clavier = KeyboardOptions(keyboardType = KeyboardType.Number),
-            compactAndroid = true,
-            indication = DetailsReleveFormulaire.INVITE_HEURE,
-        )
+private fun DateEtHeureAndroid(
+    titreDate: String?,
+    date: @Composable () -> Unit,
+    titreHeure: String?,
+    heure: String,
+    onHeure: (String) -> Unit,
+    bouton: (@Composable () -> Unit)? = null,
+) {
+    FlowRow(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (titreDate != null) {
+            Column {
+                TitreAndroid(titreDate)
+                date()
+            }
+        }
+        if (titreHeure != null) {
+            Column {
+                TitreAndroid(titreHeure)
+                ChampHeure(heure, onHeure, Modifier.barreChampObligatoire(DetailsReleveFormulaire.heureMalFormee(heure)))
+            }
+        }
+        if (bouton != null) Box(Modifier.align(Alignment.Bottom).padding(top = 8.dp)) { bouton() }
     }
 }
 
@@ -684,7 +712,6 @@ private fun ChampCommentaire(e: EtatDetailsReleve) {
 @Composable
 private fun ContenuIos(e: EtatDetailsReleve) {
     val d = e.donnees
-    val chiffres = ClavierNombresEtPonctuation
 
     SimpleIos(e, "precision", DetailsReleveFormulaire.INVITE_PRECISION)
     SimpleIos(e, "place_name")
@@ -706,28 +733,17 @@ private fun ContenuIos(e: EtatDetailsReleve) {
     }
 
     val boutonPlus: @Composable () -> Unit = {
-        BoutonCadreIos(
-            if (e.plusOuvert) "minus" else "plus", CouleursGeoMys.jauneClair,
-            if (e.plusOuvert) "Masquer la date de fin et les heures" else "Date de fin et heures", e::basculerPlus,
-        )
+        if (e.finVisible) BoutonCadreIos(if (e.plusOuvert) "minus" else "plus", CouleursGeoMys.jauneClair, e.descriptionPlus, e::basculerPlus)
     }
-    if (e.dateDebutVisible) {
-        SectionIos(DetailsReleveFormulaire.LIBELLE_DATE_DEBUT, barre = e.dateManquante) { LigneDateIos(e.debut, false, e::changerDebut, boutonPlus) }
-    } else {
-        boutonPlus()
-    }
-    if (e.plusOuvert) {
-        if (d.avecFin) SectionIos(DetailsReleveFormulaire.LIBELLE_DATE_FIN) { LigneDateIos(e.fin, false, e::changerFin) {} }
-        if (d.heures) {
-            SectionIos(DetailsReleveFormulaire.LIBELLE_HEURE_DEBUT, barre = DetailsReleveFormulaire.heureMalFormee(e.heureDebut)) {
-                LigneTexteIos(e.heureDebut, { e.saisirHeureDebut(it.filter { c -> c.isDigit() || c == ':' }) }, DetailsReleveFormulaire.INVITE_HEURE, clavier = chiffres)
-            }
-        }
-        if (d.heureFinVisible) {
-            SectionIos(DetailsReleveFormulaire.LIBELLE_HEURE_FIN, barre = DetailsReleveFormulaire.heureMalFormee(e.heureFin)) {
-                LigneTexteIos(e.heureFin, { e.saisirHeureFin(it.filter { c -> c.isDigit() || c == ':' }) }, DetailsReleveFormulaire.INVITE_HEURE, clavier = chiffres)
-            }
-        }
+    DateEtHeureIos(
+        DetailsReleveFormulaire.LIBELLE_DATE_DEBUT.takeIf { e.dateDebutVisible }, e.debut, e::changerDebut, e.dateManquante,
+        DetailsReleveFormulaire.LIBELLE_HEURE_DEBUT.takeIf { d.heures }, e.heureDebut, e::saisirHeureDebut, boutonPlus,
+    )
+    if (e.plusOuvert && e.finVisible) {
+        DateEtHeureIos(
+            DetailsReleveFormulaire.LIBELLE_DATE_FIN.takeIf { d.avecFin }, e.fin, e::changerFin, false,
+            DetailsReleveFormulaire.LIBELLE_HEURE_FIN.takeIf { d.heureFinVisible }, e.heureFin, e::saisirHeureFin,
+        ) {}
     }
 
     for (cle in listOf("altitude_min", "altitude_max", "depth_min", "depth_max")) SimpleIos(e, cle)
@@ -784,21 +800,39 @@ private fun NomenclatureIos(e: EtatDetailsReleve, code: String) {
     }
 }
 
-/** Une date du relevé sur sa ligne : le sélecteur natif, peint du fond de la ligne, puis [bouton]
- *  (le « ＋ » ou le « ✕ » de la date de fin). Pas encore choisie ([millis] null) : « Choisir une
- *  date », qui pose le jour même et montre le sélecteur. */
+/** Une date du relevé et son heure sur la même ligne : les sélecteurs natifs, peints du fond de la
+ *  ligne, puis [bouton] (le « ＋ »). Un titre null : son champ ne se montre pas. Date pas encore choisie
+ *  ([millis] null) : « Choisir une date », qui pose le jour même et montre le sélecteur. */
 @Composable
-private fun LigneDateIos(millis: Long?, heures: Boolean, onChange: (Long) -> Unit, bouton: @Composable () -> Unit) {
-    LigneIos {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (millis != null) {
-                ChampDateHeure(millis, heures, onChange, Modifier.weight(1f), fondIos = FOND_LIGNE_FEUILLE_IOS)
-            } else {
-                BoutonIos({ onChange(debutDuJour()) }, Modifier.weight(1f), opaciteAppui = 0.6f) {
-                    Text(CHOISIR_DATE, fontSize = 17.sp, color = SECONDAIRE_IOS)
+private fun DateEtHeureIos(
+    titreDate: String?,
+    millis: Long?,
+    onDate: (Long) -> Unit,
+    dateManquante: Boolean,
+    titreHeure: String?,
+    heure: String,
+    onHeure: (String) -> Unit,
+    bouton: @Composable () -> Unit,
+) {
+    if (titreDate == null && titreHeure == null) return bouton()
+    SectionIos(
+        listOfNotNull(titreDate, titreHeure).joinToString(" · "),
+        barre = (titreDate != null && dateManquante) || (titreHeure != null && DetailsReleveFormulaire.heureMalFormee(heure)),
+    ) {
+        LigneIos {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (titreDate != null) {
+                    if (millis != null) {
+                        ChampDateHeure(millis, false, onDate, Modifier.weight(1f), fondIos = FOND_LIGNE_FEUILLE_IOS)
+                    } else {
+                        BoutonIos({ onDate(debutDuJour()) }, Modifier.weight(1f), opaciteAppui = 0.6f) {
+                            Text(CHOISIR_DATE, fontSize = 17.sp, color = SECONDAIRE_IOS)
+                        }
+                    }
                 }
+                if (titreHeure != null) ChampHeure(heure, onHeure, Modifier.weight(1f), fondIos = FOND_LIGNE_FEUILLE_IOS)
+                bouton()
             }
-            bouton()
         }
     }
 }

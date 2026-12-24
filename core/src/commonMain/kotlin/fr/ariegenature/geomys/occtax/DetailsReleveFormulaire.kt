@@ -27,6 +27,7 @@ import fr.ariegenature.geomys.model.AdditionalFieldDef
 import fr.ariegenature.geomys.model.AdditionalFieldsObject
 import fr.ariegenature.geomys.model.GeoNatureDataset
 import fr.ariegenature.geomys.model.GeoNatureObservateur
+import fr.ariegenature.geomys.model.Observation
 import fr.ariegenature.geomys.saisie.ChampsAdditionnels
 import fr.ariegenature.geomys.store.GeoNatureConfig
 import fr.ariegenature.geomys.store.ListeTaxons
@@ -68,6 +69,9 @@ data class DonneesDetailsReleve(
     /** Les heures portées (« hh:mm »), null si aucune. */
     val heureDebut: String? = null,
     val heureFin: String? = null,
+    /** Ces heures sont celles posées à la création du relevé ([DetailsReleveFormulaire.heuresAuto]) :
+     *  elles s'en vont si la date change. */
+    val heuresAuto: Boolean = false,
     /** form_fields `hour_max` : l'heure de fin ([heures] : celle de début). */
     val heureFinVisible: Boolean = heures,
     /** `OCCTAX.observers_txt` : des observateurs en texte libre, et leur texte. */
@@ -266,6 +270,7 @@ object DetailsReleveFormulaire {
         champsExtra = releve.champsExtra,
         heureDebut = releve.heureDebut,
         heureFin = releve.heureFin,
+        heuresAuto = releve.heuresAuto,
         heureFinVisible = config.heureFinVisible,
         observateursEnTexte = config.occtaxObservateursEnTexte,
         observateursTexte = releve.observateursTexte ?: observateursTexteDepart(config),
@@ -300,6 +305,30 @@ object DetailsReleveFormulaire {
         observateursEnTexte = config.occtaxObservateursEnTexte,
         observateursTexte = communs?.observateursTexte ?: observateursTexteDepart(config),
     )
+
+    // ── Heure de la création du relevé (ticket n° 6) ──
+
+    /** Un relevé dont on ne touche pas la date prend l'heure de sa création : si le serveur montre
+     *  l'heure de début, et si la date du jour est celle qu'il propose. */
+    fun heureDeCreation(config: GeoNatureConfig): Boolean = config.heuresVisibles && config.occtaxDateDuJour
+
+    /** L'heure de [millis], « hh:mm », dans le fuseau du téléphone. */
+    fun heureTexte(millis: Long): String = heureDe(millis).let { (h, m) -> heureTexte(h, m) }
+
+    /** « hh:mm », ce que rend le sélecteur d'heure. */
+    fun heureTexte(heure: Int, minute: Int): String = "${heure.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
+
+    /** L'heure écrite dans [texte] : (heure, minute), sur quoi s'ouvre le sélecteur ; null si elle est
+     *  vide ou mal formée. */
+    fun heureLue(texte: String): Pair<Int, Int>? =
+        normaliserHeure(texte).takeIf { HEURE.matches(it) }?.split(':')?.let { it[0].toInt() to it[1].toInt() }
+
+    /** Les heures de [o] sont celles de la création de son relevé, et non saisies : la même au début et à
+     *  la fin, celle de la date du relevé ou de l'observation. */
+    fun heuresAuto(o: Observation): Boolean {
+        val heure = o.heureDebutReleve ?: return false
+        return heure == o.heureFinReleve && (heure == heureTexte(o.date) || heure == o.dateDebutReleve?.let(::heureTexte))
+    }
 
     // ── Dates ──
 

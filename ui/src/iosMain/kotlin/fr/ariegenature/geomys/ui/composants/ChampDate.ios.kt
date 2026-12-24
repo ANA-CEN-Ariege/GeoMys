@@ -35,7 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
+import fr.ariegenature.geomys.monitoring.form.SelectionDateHeure
+import fr.ariegenature.geomys.occtax.DetailsReleveFormulaire
 import fr.ariegenature.geomys.ui.theme.CouleursGeoMys
+import fr.ariegenature.geomys.util.maintenantMillis
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.CoreGraphics.CGSizeMake
@@ -89,5 +92,23 @@ actual fun ChampDateHeure(millis: Long, heures: Boolean, onChange: (Long) -> Uni
             interactionMode = UIKitInteropInteractionMode.NonCooperative,
             isNativeAccessibilityEnabled = true,
         ),
+    )
+}
+
+/** Le champ d'heure des Suivis, au jour même : seules l'heure et la minute comptent. */
+@Composable
+actual fun ChampHeure(heure: String, onChange: (String) -> Unit, modifier: Modifier, fondIos: Color) {
+    val maintenant = maintenantMillis()
+    val (annee, mois, jour) = DetailsReleveFormulaire.jourDe(maintenant)
+    val (h, m) = DetailsReleveFormulaire.heureLue(heure) ?: DetailsReleveFormulaire.heureDe(maintenant)
+    ChampDateMonitoring(
+        ModeDateHeure.HEURE,
+        affichage = heure.ifEmpty { null },
+        initiale = SelectionDateHeure(annee, mois, jour, h, m),
+        onChoix = { onChange(DetailsReleveFormulaire.heureTexte(it.heure, it.minute)) },
+        modifier = modifier,
+        onEffacer = { onChange("") },
+        invite = DetailsReleveFormulaire.INVITE_HEURE,
+        fondIos = fondIos,
     )
 }
