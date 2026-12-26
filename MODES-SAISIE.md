@@ -1,6 +1,6 @@
 # Mode pro et mode simplifié : les différences
 
-État au 14 décembre 2026 (version 2.2.6, build 233).
+État au 26 décembre 2026 (version 2.3.0, build 234).
 
 **À tenir à jour.** Toute modification qui fait diverger ou converger les deux modes se reporte ici, et dans la page destinée aux utilisateurs [`MODES-SAISIE.html`](MODES-SAISIE.html), dans le même commit. Les divergences se retrouvent dans le code par `ModeSaisie`, `simplifie`, `occtaxSeul` et `donneesSimplifiees` ; le détail des décisions est dans [`LOT-9.md`](LOT-9.md) § 43 à 51, 55 à 62, 64 et 65.
 
@@ -139,6 +139,7 @@ Le reste des Paramètres (connexion, liste des serveurs) est identique.
 - **Pro vers simplifié.** Rien n'est effacé : les caches des Suivis et d'OccHab restent sur le téléphone, et les visites ou stations en attente restent accessibles par le menu.
 - **Simplifié vers pro.** Si les données ont été chargées en mode simplifié, Monitoring et OccHab restent masqués à l'accueil, et le bandeau des Paramètres invite à recharger : « Données chargées pour la saisie simplifiée : rechargez-les pour retrouver Monitoring et OccHab. La saisie multi-taxons reste utilisable d'ici là. » Un rechargement en mode pro les rend.
 - **Jeu de données, liste de taxons et observateurs par défaut.** Ceux qui sont choisis le restent d'un mode à l'autre, même hors de ce que le mode simplifié propose : seuls les menus changent.
+- **Cadenas de la fiche.** Un champ au cadenas fermé garde sa valeur pour les espèces suivantes du même groupe, dans les deux modes ; changer de mode l'oublie.
 - **Saisies faites dans un mode, rouvertes dans l'autre.** Elles s'ouvrent sans perte : le mode simplifié ne modifie que les champs qu'il montre.
 
 ## Ce qui ne dépend pas du mode

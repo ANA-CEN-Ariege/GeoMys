@@ -99,7 +99,7 @@ footer { color: var(--discret); font-size: .88rem; border-top: 1px solid var(--t
 <header>
   <h1>GeoMys : mode pro et mode simplifié</h1>
   <p>GeoMys propose deux façons de saisir. Le mode pro donne tout ce que GeoNature permet. Le mode simplifié ne garde que l'essentiel pour noter une espèce sur le terrain.</p>
-  <p class="etat">État au 14 décembre 2026, version 2.2.6.</p>
+  <p class="etat">État au 26 décembre 2026, version 2.3.0.</p>
   <nav aria-label="Rubriques">
     <a href="#choix">Choisir le mode</a>
     <a href="#accueil">Accueil</a>
@@ -167,7 +167,7 @@ footer { color: var(--discret); font-size: .88rem; border-top: 1px solid var(--t
   <div class="cadre"><table>
     <thead><tr><th></th><th class="pro">Mode pro</th><th class="simple">Mode simplifié</th></tr></thead>
     <tbody>
-      <tr><th>Observateurs</th><td>Une liste pour en ajouter, une croix pour en retirer</td><td>Affichés sans pouvoir en ajouter ni en retirer : c'est l'observateur par défaut des Paramètres</td></tr>
+      <tr><th>Observateurs</th><td>Une liste pour en ajouter, une croix pour en retirer</td><td>Affichés sans pouvoir en ajouter ni en retirer : ce sont les observateurs par défaut des Paramètres</td></tr>
       <tr><th>Habitat</th><td>Recherche d'un habitat, si le serveur montre le champ</td><td class="non">Absent. Un habitat déjà porté par le relevé est conservé.</td></tr>
       <tr><th>Jeu de données</th><td>Tous ceux où vous pouvez saisir. Pas de croix pour vider le choix : il se change en touchant le champ (depuis le 20 novembre 2026)</td><td>Seulement vos jeux de données personnels, si vous en avez ; sinon tous. Pas de croix non plus</td></tr>
       <tr><th>Dates, heures, commentaire…</th><td>Oui</td><td>Oui, identiques</td></tr>
@@ -264,7 +264,7 @@ footer { color: var(--discret); font-size: .88rem; border-top: 1px solid var(--t
     </tbody>
   </table></div>
   <p>Sont chargés dans les deux modes : jeux de données, listes d'espèces, observateurs, champs additionnels et configuration d'OccTax, habitats d'OccTax, nomenclatures, détection des modules du serveur.</p>
-  <p>Dans les Paramètres, le jeu de données par défaut suit la même règle qu'au relevé : en mode simplifié, seuls vos jeux personnels sont proposés, et un jeu personnel unique est choisi d'office si aucun ne l'est. La liste d'espèces par défaut est, en mode simplifié, la seule liste de la saisie d'OccTax (« Saisie Occtax »), choisie d'office si aucune ne l'est ; si le serveur ne l'a pas, toutes les listes restent proposées. L'observateur par défaut ne peut être, en mode simplifié, que vous-même (l'utilisateur connecté). Le reste (connexion, liste des serveurs) est identique.</p>
+  <p>Dans les Paramètres, le jeu de données par défaut suit la même règle qu'au relevé : en mode simplifié, seuls vos jeux personnels sont proposés, et un jeu personnel unique est choisi d'office si aucun ne l'est. La liste d'espèces par défaut est, en mode simplifié, la seule liste de la saisie d'OccTax (« Saisie Occtax »), choisie d'office si aucune ne l'est ; si le serveur ne l'a pas, toutes les listes restent proposées. Comme observateur par défaut, le mode simplifié ne propose que vous-même (l'utilisateur connecté) ; le mode pro permet d'en choisir plusieurs. Le reste (connexion, liste des serveurs) est identique.</p>
 </section>
 
 <section id="passage">
@@ -272,7 +272,8 @@ footer { color: var(--discret); font-size: .88rem; border-top: 1px solid var(--t
   <ul class="liste">
     <li><strong>De pro vers simplifié.</strong> Rien n'est effacé. Les données des Suivis et d'OccHab restent sur le téléphone, et les visites ou stations en attente d'envoi restent accessibles par le menu.</li>
     <li><strong>De simplifié vers pro.</strong> Si les données ont été chargées en mode simplifié, Monitoring et OccHab restent masqués à l'accueil. Les Paramètres invitent alors à recharger les données ; la saisie multi-taxons reste utilisable d'ici là. Un rechargement en mode pro les fait revenir.</li>
-    <li><strong>Jeu de données, liste d'espèces et observateur par défaut.</strong> Ceux qui sont choisis le restent d'un mode à l'autre : seuls les menus changent.</li>
+    <li><strong>Jeu de données, liste d'espèces et observateurs par défaut.</strong> Ceux qui sont choisis le restent d'un mode à l'autre : seuls les menus changent.</li>
+    <li><strong>Cadenas de la fiche.</strong> Un champ au cadenas fermé garde sa valeur pour les espèces suivantes du même groupe, dans les deux modes ; changer de mode l'oublie.</li>
     <li><strong>Saisie faite dans un mode, rouverte dans l'autre.</strong> Elle s'ouvre sans perte : le mode simplifié ne modifie que les champs qu'il montre.</li>
   </ul>
 </section>
