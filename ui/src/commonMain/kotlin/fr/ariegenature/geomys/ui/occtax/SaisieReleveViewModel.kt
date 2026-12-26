@@ -38,7 +38,6 @@ import fr.ariegenature.geomys.occtax.OuvertureReleve
 import fr.ariegenature.geomys.occtax.ReleveEnCours
 import fr.ariegenature.geomys.occtax.RequisEspece
 import fr.ariegenature.geomys.occtax.VerificationProfil
-import fr.ariegenature.geomys.occtax.libelleChampEspece
 import fr.ariegenature.geomys.store.ModeSaisie
 import fr.ariegenature.geomys.store.NidificationOiseaux
 import fr.ariegenature.geomys.store.SuggestionTaxon
@@ -87,7 +86,7 @@ class SaisieReleveViewModel(
 
     /** Le champ espèce : groupe, texte, propositions, statut TaxRef. « Toutes espèces », s'il est le
      *  dernier choix de la palette, le reste aussi en rouvrant un relevé. */
-    val champ = EtatChampEspece(services, viewModelScope, releve.taxonInitial.takeUnless { preferences.toutesEspeces() }, ::libelleChampEspece, idDataset = { releve.idDatasetEffectif() })
+    val champ = EtatChampEspece(services, viewModelScope, releve.taxonInitial.takeUnless { preferences.toutesEspeces() }, idDataset = { releve.idDatasetEffectif() })
 
     val groupes: List<Taxon>? get() = champ.groupes
     val taxon: Taxon? get() = champ.taxon

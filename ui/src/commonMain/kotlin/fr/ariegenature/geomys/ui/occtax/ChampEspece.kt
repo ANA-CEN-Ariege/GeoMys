@@ -184,7 +184,7 @@ private fun ChampEspeceAndroid(
                     if (touche.type == KeyEventType.KeyUp) fermee = true
                     true
                 },
-            label = { Text(libelle) },
+            label = { Text(libelle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             textStyle = styleSaisieMaterial(),
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),

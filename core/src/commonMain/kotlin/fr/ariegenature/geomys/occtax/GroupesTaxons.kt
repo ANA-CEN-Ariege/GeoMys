@@ -52,11 +52,9 @@ val Taxon.nomGroupe: String
 const val TOUTES_ESPECES = "Toutes espèces"
 
 /** Libellé du champ espèce : le champ n'accepte que les espèces du groupe choisi ([taxon] null : de
- *  tous les groupes). */
-fun libelleChampEspece(taxon: Taxon?): String = "Espèce observée (${taxon?.nomGroupe ?: TOUTES_ESPECES})"
-
-/** Libellé du champ espèce de la saisie mono-taxon. */
-fun libelleChampEspeceMono(taxon: Taxon?): String = "Espèce (${taxon?.nomGroupe ?: TOUTES_ESPECES})"
+ *  tous les groupes). Court, pour tenir sur une ligne dans le champ vide : « Espèce observée (Toutes
+ *  espèces) » en prenait deux (26 décembre 2026). */
+fun libelleChampEspece(taxon: Taxon?): String = "Espèce (${taxon?.nomGroupe ?: TOUTES_ESPECES})"
 
 /** Nom du groupe au singulier : l'espèce d'une observation mono-taxon qui n'en nomme pas. */
 val Taxon.nomSingulier: String

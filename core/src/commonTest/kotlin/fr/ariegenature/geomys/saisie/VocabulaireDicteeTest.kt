@@ -66,8 +66,8 @@ class VocabulaireDicteeTest {
         assertEquals(Taxon.PLANTE, groupeDeDepart(Taxon.PLANTE, listOf(Taxon.OISEAU, Taxon.PLANTE)))
         assertEquals(Taxon.OISEAU, groupeDeDepart(Taxon.FONGE, listOf(Taxon.OISEAU, Taxon.PLANTE)))
         assertEquals(Taxon.FONGE, groupeDeDepart(Taxon.FONGE, emptyList()))
-        assertEquals("Espèce observée (Autres invertébrés)", libelleChampEspece(Taxon.INVERTEBRES))
-        assertEquals("Espèce observée (Toutes espèces)", libelleChampEspece(null))
+        assertEquals("Espèce (Autres invertébrés)", libelleChampEspece(Taxon.INVERTEBRES))
+        assertEquals("Espèce (Toutes espèces)", libelleChampEspece(null))
     }
 
     @Test

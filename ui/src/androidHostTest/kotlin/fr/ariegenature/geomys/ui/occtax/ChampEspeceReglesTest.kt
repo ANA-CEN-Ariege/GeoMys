@@ -38,7 +38,6 @@ import fr.ariegenature.geomys.model.WidgetType
 import fr.ariegenature.geomys.network.TaxRefStatut
 import fr.ariegenature.geomys.occtax.GeometrieFinale
 import fr.ariegenature.geomys.occtax.OuvertureReleve
-import fr.ariegenature.geomys.occtax.libelleChampEspece
 import fr.ariegenature.geomys.outils.ajouterTaxRefEssai
 import fr.ariegenature.geomys.store.SuggestionTaxon
 import fr.ariegenature.geomys.store.io.listeVersJson
@@ -99,7 +98,7 @@ class ChampEspeceReglesTest {
     private fun TestScope.avecChamp(taxon: Taxon?, test: (EtatChampEspece) -> Unit) {
         val portee = CoroutineScope(StandardTestDispatcher(testScheduler))
         try {
-            test(EtatChampEspece(services, portee, taxon, ::libelleChampEspece, StandardTestDispatcher(testScheduler)))
+            test(EtatChampEspece(services, portee, taxon, StandardTestDispatcher(testScheduler)))
         } finally {
             portee.cancel()
         }
@@ -224,7 +223,7 @@ class ChampEspeceReglesTest {
         avecChamp(null) { champ ->
             toutAvancer()
             assertNull(champ.taxon, "« Toutes espèces » reste choisi, quels que soient les groupes chargés")
-            assertEquals("Espèce observée (Toutes espèces)", champ.libelleChamp)
+            assertEquals("Espèce (Toutes espèces)", champ.libelleChamp)
             champ.saisir("Me")
             toutAvancer()
             assertTrue(champ.suggestions.any { it.nom == "Merle noir" })

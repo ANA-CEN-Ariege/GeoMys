@@ -33,6 +33,7 @@ import fr.ariegenature.geomys.network.TaxRefService
 import fr.ariegenature.geomys.network.TaxRefStatut
 import fr.ariegenature.geomys.occtax.groupeDeDepart
 import fr.ariegenature.geomys.occtax.groupesNonVides
+import fr.ariegenature.geomys.occtax.libelleChampEspece
 import fr.ariegenature.geomys.saisie.RechercheTaxRef
 import fr.ariegenature.geomys.saisie.filtrerSuggestions
 import fr.ariegenature.geomys.saisie.nommees
@@ -69,14 +70,12 @@ internal fun premierNomFrancais(statut: TaxRefStatut.Trouve): String? =
 
 /** Le champ espèce d'une saisie : palette des groupes chargés, texte tapé (nom français ou
  *  scientifique), propositions filtrées à chaque frappe hors du fil de l'interface ([calcul]), ligne
- *  de statut TaxRef. [libelle] : l'invite du champ selon le groupe. Les espèces sont
- *  celles de la liste du relevé, comme sur le web : celle de son jeu de données ([idDataset]), sinon
- *  celle de la configuration d'OccTax, sinon toutes. */
+ *  de statut TaxRef. Les espèces sont celles de la liste du relevé, comme sur le web : celle de son
+ *  jeu de données ([idDataset]), sinon celle de la configuration d'OccTax, sinon toutes. */
 class EtatChampEspece(
     private val services: ServicesGeoNature,
     private val portee: CoroutineScope,
     taxonInitial: Taxon?,
-    private val libelle: (Taxon?) -> String,
     private val calcul: CoroutineDispatcher = Dispatchers.Default,
     private val idDataset: () -> Int? = { null },
 ) {
@@ -162,7 +161,8 @@ class EtatChampEspece(
     /** La liste de taxons du relevé, pour la dictée. */
     val listeTaxons: Int? get() = idListe
 
-    val libelleChamp: String get() = libelle(taxon)
+    /** L'invite du champ, selon le groupe. */
+    val libelleChamp: String get() = libelleChampEspece(taxon)
 
     /** Le groupe de l'espèce [cdNom] choisie ici : celui de la palette ou, sous « Toutes espèces », le
      *  sien. Toute espèce proposée en a un ; le dernier repli est celui d'une observation sans groupe. */

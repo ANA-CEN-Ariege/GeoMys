@@ -43,7 +43,6 @@ import fr.ariegenature.geomys.occtax.EspeceReleve
 import fr.ariegenature.geomys.occtax.FinSaisie
 import fr.ariegenature.geomys.occtax.MesSaisies
 import fr.ariegenature.geomys.occtax.SaisieMono
-import fr.ariegenature.geomys.occtax.libelleChampEspeceMono
 import fr.ariegenature.geomys.store.SuggestionTaxon
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
@@ -97,7 +96,7 @@ class SaisieMonoViewModel(
 
     /** Le champ espèce : groupe (« Toutes espèces » s'il est le dernier choix de la palette ; une série
      *  reprise garde le sien), texte, propositions (la liste du jeu de données de la série), statut TaxRef. */
-    val champ = EtatChampEspece(services, viewModelScope, taxonDepart.takeUnless { modeleRepris == null && services.preferences.toutesEspeces() }, ::libelleChampEspeceMono, idDataset = { saisie.idDatasetEffectif() })
+    val champ = EtatChampEspece(services, viewModelScope, taxonDepart.takeUnless { modeleRepris == null && services.preferences.toutesEspeces() }, idDataset = { saisie.idDatasetEffectif() })
 
     private val _evenements = Channel<EvenementSaisieMono>(Channel.BUFFERED)
     val evenements = _evenements.receiveAsFlow()
