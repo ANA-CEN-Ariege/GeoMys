@@ -92,6 +92,25 @@ class ToutesEspecesTest {
         assertNull(taxRef.groupeDe(bacterie))
     }
 
+    /** « Arion » : un papillon en français, un genre de limaces en latin (TaxRef). */
+    @Test
+    fun un_nom_porte_en_francais_et_en_latin_suit_l_interrupteur() {
+        val papillon = 631133
+        val limaces = 189455
+        taxRef.remplacerTout(
+            mapOf(
+                TaxRefCache.normaliser("Phengaris arion") to TaxRefEntry(papillon, "Phengaris arion"),
+                TaxRefCache.normaliser("Arion") to TaxRefEntry(limaces, "Arion"),
+            ),
+        )
+        taxRef.ajouterVerns(mapOf(papillon to listOf("Arion")))
+        taxRef.setIndexParTaxon(mapOf(Taxon.INSECTE to listOf(papillon), Taxon.MOLLUSQUE to listOf(limaces)))
+        fun resolu(nom: String, scientifique: Boolean) = taxRefLocal.resoudreDansPropositions(nom, null, null, scientifique)?.cdNom
+        assertEquals(papillon, resolu("arion", scientifique = false))
+        assertEquals(limaces, resolu("arion", scientifique = true))
+        assertEquals(papillon, resolu("phengaris arion", scientifique = true))
+    }
+
     @Test
     fun le_choix_est_garde_pour_la_saisie_suivante() {
         val preferences = PreferencesGeoMys(MapSettings())
@@ -104,5 +123,12 @@ class ToutesEspecesTest {
         preferences.memoiserTaxon(Taxon.PLANTE)
         assertFalse(preferences.toutesEspeces())
         assertEquals(Taxon.PLANTE, preferences.dernierTaxon())
+    }
+
+    @Test
+    fun l_interrupteur_est_garde_sous_la_cle_de_la_version_publiee() {
+        val reglages = MapSettings("saisie_nom_sci" to true)
+        assertTrue(PreferencesGeoMys(reglages).nomScientifique(), "réglé dans la 2.2.6")
+        assertFalse(PreferencesGeoMys(MapSettings()).nomScientifique())
     }
 }

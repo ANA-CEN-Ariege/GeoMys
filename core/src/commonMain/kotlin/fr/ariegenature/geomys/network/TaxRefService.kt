@@ -97,6 +97,9 @@ class TaxRefService(private val taxRef: TaxRefCache, private val taxRefLocal: Ta
          *  cache local — index par MOTS puis APPROCHÉ. Jamais activé par l'autocomplétion
          *  clavier (perf sur 15-50k entrées, à chaque frappe). */
         avecRechercheEtendue: Boolean = false,
+        /** Interrupteur « Nom scientifique » : un nom scientifique passe avant le même nom français d'un
+         *  autre taxon. */
+        scientifique: Boolean = false,
     ): TaxRefStatut =
         withContext(Dispatchers.IO) {
             // Périmètre = groupe sélectionné ET liste du relevé : le même que celui des propositions
@@ -118,7 +121,7 @@ class TaxRefService(private val taxRef: TaxRefCache, private val taxRefLocal: Ta
             // 1. Résolution dans les PROPOSITIONS du périmètre : mêmes groupe et liste que la liste
             // déroulante — seuls les noms proposés sont acceptés.
             taxRefLocal
-                .resoudreDansPropositions(nom, taxon, idListeFiltre)
+                .resoudreDansPropositions(nom, taxon, idListeFiltre, scientifique)
                 ?.let { return@withContext trouve(it) }
 
             // 2. Recherche ÉTENDUE (chemin vocal) sur le cache local, en dernier recours.

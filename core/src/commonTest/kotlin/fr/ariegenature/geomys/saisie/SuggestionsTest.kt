@@ -21,6 +21,7 @@
 
 package fr.ariegenature.geomys.saisie
 
+import fr.ariegenature.geomys.store.SuggestionTaxon
 import fr.ariegenature.geomys.store.TaxRefCache
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -94,5 +95,21 @@ class SuggestionsTest {
             filtrer("paon nui", "Grand Paon de nuit", "Paonne de nuit", "Paon nuisible"),
         )
         assertEquals(listOf("Merle noir", "Grand merle", "Hamerle"), filtrer("merle", "Hamerle", "Grand merle", "Merle noir"))
+    }
+
+    /** L'interrupteur « Nom scientifique » : le nom montré en premier, et une ligne par espèce. */
+    @Test
+    fun la_langue_choisie_vient_en_premier_quel_que_soit_le_nom_cherche() {
+        val trouvees = listOf(
+            SuggestionTaxon("Pouillot véloce", 4280, "Phylloscopus collybita"),
+            SuggestionTaxon("Phylloscopus collybita", 4280, "Pouillot véloce", latin = true),
+            SuggestionTaxon("Carabus sylvestris", 1, latin = true),
+        )
+        assertEquals(listOf(trouvees[0], trouvees[2]), trouvees.nommees(scientifique = false), "sans nom français, le nom scientifique")
+        assertEquals(listOf(trouvees[1], trouvees[2]), trouvees.nommees(scientifique = true))
+        // Deux noms français d'une même espèce : deux lignes en français, une seule en latin.
+        val deuxNoms = listOf(SuggestionTaxon("Souci", 2, "Colias crocea"), SuggestionTaxon("Soucieux", 2, "Colias crocea"))
+        assertEquals(deuxNoms, deuxNoms.nommees(scientifique = false))
+        assertEquals(listOf(SuggestionTaxon("Colias crocea", 2, "Souci", latin = true)), deuxNoms.nommees(scientifique = true))
     }
 }

@@ -32,8 +32,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,6 +48,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -107,6 +110,7 @@ import fr.ariegenature.geomys.ui.composants.DialogueConfirmation
 import fr.ariegenature.geomys.ui.composants.DialogueMaterialIos
 import fr.ariegenature.geomys.ui.composants.GraisseSymbole
 import fr.ariegenature.geomys.ui.composants.HAUTEUR_BANDEAU_IOS
+import fr.ariegenature.geomys.ui.composants.Interrupteur
 import fr.ariegenature.geomys.ui.composants.LocalToasts
 import fr.ariegenature.geomys.ui.composants.RetourSysteme
 import fr.ariegenature.geomys.ui.composants.SeparateurIos
@@ -273,13 +277,17 @@ private fun EcranReglages(vm: SaisieMonoViewModel, onAccueil: () -> Unit) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             BandeauNavigation(vm.session.typeSaisieLabel, onAccueil)
             Column(
-                // 20 pt entre le bandeau, les groupes, « Détails » et le champ espèce, comme en
+                // 20 pt entre le bandeau, les groupes, « Nom scientifique » et le champ espèce, comme en
                 // saisie multi-taxons (demande du 19 octobre).
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 PaletteGroupes(champ.groupes, champ.taxon, vm::choisirTaxon, Modifier)
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.End) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Nom scientifique", fontSize = 13.sp, color = Color.White)
+                    Spacer(Modifier.width(8.dp))
+                    Interrupteur(champ.nomScientifique, vm::basculerNomScientifique, teinteIos = CouleursGeoMys.vert)
+                    Spacer(Modifier.weight(1f))
                     BoutonDetailsIos(vm::ouvrirDetails)
                 }
                 champEspece(Modifier)
@@ -300,7 +308,14 @@ private fun EcranReglages(vm: SaisieMonoViewModel, onAccueil: () -> Unit) {
                     .padding(start = 16.dp, end = 16.dp, top = 84.dp, bottom = 24.dp),
             ) {
                 PaletteGroupes(champ.groupes, champ.taxon, vm::choisirTaxon, Modifier.padding(bottom = 10.dp))
-                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.End) {
+                // L'interrupteur à gauche, « Détails » à droite.
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.defaultMinSize(minHeight = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Nom scientifique", fontSize = 13.sp)
+                        Spacer(Modifier.width(16.dp))
+                        Interrupteur(champ.nomScientifique, vm::basculerNomScientifique)
+                    }
+                    Spacer(Modifier.weight(1f))
                     BoutonContour(
                         "Détails",
                         vm::ouvrirDetails,

@@ -124,6 +124,8 @@ class ChampEspeceReglesTest {
         fail("la dictée n'a pas abouti")
     }
 
+    private val MERLE = 4117
+
     private val machaon = TaxRefStatut.Trouve(54303, "Papilio machaon", "Machaon")
 
     @Test
@@ -153,10 +155,66 @@ class ChampEspeceReglesTest {
             assertEquals(listOf("Mésange charbonnière"), champ.suggestions.map { it.nom })
             champ.saisir("tur mer")
             toutAvancer()
-            val merle = champ.suggestions.single()
-            assertEquals("Turdus merula", merle.nom)
-            assertEquals("Merle noir", merle.secondaire)
-            assertTrue(merle.latin)
+            assertEquals(SuggestionTaxon("Merle noir", MERLE, "Turdus merula"), champ.suggestions.single())
+        }
+    }
+
+    /** Demande du 26 décembre 2026 : garder l'interrupteur, sans perdre la recherche dans les deux langues. */
+    @Test
+    fun l_interrupteur_choisit_le_nom_montre_et_garde_pas_celui_qu_on_cherche() = runTest {
+        services.ajouterTaxRefEssai()
+        avecChamp(Taxon.OISEAU) { champ ->
+            toutAvancer()
+            champ.basculerNomScientifique(true)
+            assertTrue(services.preferences.nomScientifique(), "mémorisé pour la saisie suivante")
+            for (cherche in listOf("tur mer", "merle n")) {
+                champ.saisir(cherche)
+                toutAvancer()
+                assertEquals(SuggestionTaxon("Turdus merula", MERLE, "Merle noir", latin = true), champ.suggestions.single(), cherche)
+            }
+            // Basculé pendant la frappe : le texte reste, la liste change de langue.
+            champ.basculerNomScientifique(false)
+            toutAvancer()
+            assertEquals("merle n", champ.texte)
+            assertEquals("Merle noir", champ.suggestions.single().nom)
+        }
+    }
+
+    @Test
+    fun une_espece_reconnue_change_de_nom_avec_l_interrupteur_et_reste() = runTest {
+        services.ajouterTaxRefEssai()
+        avecChamp(Taxon.OISEAU) { champ ->
+            toutAvancer()
+            champ.saisir("Merle noir")
+            avancerJusqua { champ.recherche.statut is TaxRefStatut.Trouve }
+            champ.basculerNomScientifique(true)
+            assertEquals("Turdus merula", champ.texte)
+            assertEquals(TaxRefStatut.Trouve(MERLE, "Turdus merula", null), champ.recherche.statut)
+            toutAvancer()
+            assertEquals(emptyList(), champ.suggestions, "l'espèce est choisie, la liste reste fermée")
+            champ.basculerNomScientifique(false)
+            assertEquals("Merle noir", champ.texte)
+            assertEquals(TaxRefStatut.Trouve(MERLE, "Turdus merula", "Merle noir"), champ.recherche.statut)
+
+            // Un nom français tapé en entier, sans toucher la liste : l'espèce est gardée sous son nom scientifique.
+            champ.basculerNomScientifique(true)
+            champ.saisir("Mésange charbonnière")
+            avancerJusqua { (champ.recherche.statut as? TaxRefStatut.Trouve)?.cdNom == 3764 }
+            assertNull((champ.recherche.statut as TaxRefStatut.Trouve).nomFrancais)
+        }
+    }
+
+    @Test
+    fun les_especes_proches_d_une_dictee_suivent_l_interrupteur() = runTest {
+        services.ajouterTaxRefEssai()
+        services.preferences.memoiserNomScientifique(true)
+        avecChamp(Taxon.OISEAU) { champ ->
+            toutAvancer()
+            assertTrue(champ.nomScientifique, "retrouvé de la saisie précédente")
+            champ.dicter(listOf("mésanges"))
+            avancerJusqua { champ.entendu != null }
+            assertEquals(listOf(534742, 3764), champ.suggestions.map { it.cdNom })
+            assertTrue(champ.suggestions.all { it.latin && it.secondaire.orEmpty().startsWith("Mésange") }, "${champ.suggestions}")
         }
     }
 
@@ -202,7 +260,7 @@ class ChampEspeceReglesTest {
         assertNull(mono.champ.taxon)
         mono.choisirSuggestion(SuggestionTaxon("Urtica dioica", 128268, "Ortie dioïque", latin = true))
         assertEquals(Taxon.PLANTE, mono.saisie.modele.value.taxon)
-        assertEquals("Urtica dioica", mono.saisie.modele.value.espece, "choisie par son nom scientifique, elle le garde")
+        assertEquals("Urtica dioica", mono.saisie.modele.value.espece, "proposée sous son nom scientifique, elle le garde")
         mono.demarrer()
         assertTrue(mono.modeActif)
         assertEquals(Taxon.PLANTE, mono.saisie.modele.value.taxon)

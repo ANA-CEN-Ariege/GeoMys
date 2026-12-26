@@ -244,6 +244,8 @@ class SaisieMonoViewModel(
 
     fun choisirTaxon(nouveau: Taxon?) = champ.choisirTaxon(nouveau)
 
+    fun basculerNomScientifique(actif: Boolean) = champ.basculerNomScientifique(actif)
+
     fun saisir(texte: String) = champ.saisir(texte)
 
     /** La phrase en cours de dictée : dans le champ, avec les espèces qui lui ressemblent. */
@@ -256,7 +258,7 @@ class SaisieMonoViewModel(
     fun choisirSuggestion(suggestion: SuggestionTaxon) {
         champ.poserChoix(suggestion.nom)
         val sci = champ.entrees[suggestion.cdNom]?.sciNom.orEmpty().ifEmpty { suggestion.nom }
-        // Choisie par son nom scientifique, l'espèce le garde.
+        // Proposée sous son nom scientifique, l'espèce le garde.
         val trouve = TaxRefStatut.Trouve(suggestion.cdNom, sci, suggestion.nom.takeUnless { suggestion.latin })
         champ.recherche.poser(trouve, suggestion.nom)
         saisie.choisirEspece(champ.groupeDe(trouve.cdNom), trouve.nomFrancais ?: trouve.nomScientifique, trouve.cdNom)

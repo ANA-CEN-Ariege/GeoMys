@@ -54,6 +54,15 @@ class TaxRefLocal(private val taxRef: TaxRefCache, private val nomenclatures: No
             for ((cle, s) in normalisees) if (cle !in this) put(cle, s)
         }
 
+        /** Les noms scientifiques que l'[index] donne à un autre taxon, dont c'est un nom français :
+         *  « Arion » est un papillon et un genre de limaces. L'interrupteur « Nom scientifique » les
+         *  fait passer devant, comme dans la liste. */
+        val latinsMasques: Map<String, SuggestionTaxon> by lazy {
+            HashMap<String, SuggestionTaxon>().apply {
+                for ((cle, s) in normalisees) if (s.latin && index[cle]?.latin == false && cle !in this) put(cle, s)
+            }
+        }
+
         /** Les mêmes, réduites à leurs sons, pour la dictée : calculé à la première dictée du
          *  périmètre seulement. */
         val phonetique: IndexPhonetique by lazy { IndexPhonetique(liste) }
@@ -85,15 +94,20 @@ class TaxRefLocal(private val taxRef: TaxRefCache, private val nomenclatures: No
     /**
      * Résout un nom SAISI, français ou scientifique, dans le périmètre exact des propositions — groupe
      * ([taxon], null : toutes les espèces) ET liste configurée. Proposé ⇔ accepté : les deux ensembles
-     * sont le même (terrain 2026-09-17).
+     * sont le même (terrain 2026-09-17). [scientifique] : un nom scientifique passe avant le même nom
+     * français d'un autre taxon.
      */
     fun resoudreDansPropositions(
         nom: String,
         taxon: Taxon?,
         idListeFiltre: Int?,
+        scientifique: Boolean = false,
     ): SuggestionTaxon? {
-        val index = propositions(taxon, idListeFiltre).index
-        for (cle in taxRef.variantesCle(nom)) index[cle]?.let { return it }
+        val p = propositions(taxon, idListeFiltre)
+        for (cle in taxRef.variantesCle(nom)) {
+            if (scientifique) p.latinsMasques[cle]?.let { return it }
+            p.index[cle]?.let { return it }
+        }
         return null
     }
 

@@ -23,6 +23,7 @@
 
 package fr.ariegenature.geomys.saisie
 
+import fr.ariegenature.geomys.store.SuggestionTaxon
 import fr.ariegenature.geomys.store.TaxRefCache
 
 /** Filtre d'autocomplétion des espèces, insensible aux accents et à la casse. Dans l'ordre : les noms
@@ -56,6 +57,16 @@ fun <T> filtrerSuggestions(normalises: List<Pair<String, T>>, tous: List<T>, req
     }
     return commencent + desLeDebut + plusLoin + contiennent
 }
+
+/** Les mêmes espèces, dans la langue de l'interrupteur « Nom scientifique » : ce nom en premier, l'autre
+ *  dessous, quel que soit celui qui a répondu à la recherche. Une espèce sans nom français garde son nom
+ *  scientifique. Celle que ses deux noms ont trouvée n'a qu'une ligne. */
+fun List<SuggestionTaxon>.nommees(scientifique: Boolean): List<SuggestionTaxon> =
+    map { s ->
+        val autre = s.secondaire
+        if (s.latin == scientifique || autre.isNullOrEmpty()) s
+        else SuggestionTaxon(autre, s.cdNom, s.nom, latin = scientifique)
+    }.distinctBy { it.nom to it.cdNom }
 
 /** Où commence, dans [cle], le mot que commence le premier des [mots], si chacun commence un mot de
  *  [cle], dans leur ordre ; -1 sinon. */

@@ -35,6 +35,7 @@ import fr.ariegenature.geomys.occtax.groupeDeDepart
 import fr.ariegenature.geomys.occtax.groupesNonVides
 import fr.ariegenature.geomys.saisie.RechercheTaxRef
 import fr.ariegenature.geomys.saisie.filtrerSuggestions
+import fr.ariegenature.geomys.saisie.nommees
 import fr.ariegenature.geomys.saisie.nomsModeleDictee
 import fr.ariegenature.geomys.saisie.vocabulaireDictee
 import fr.ariegenature.geomys.store.SuggestionTaxon
@@ -49,7 +50,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Les propositions d'un périmètre (groupe × liste) et leurs clés normalisées. */
-private class Propositions(val liste: List<SuggestionTaxon>, val normalisees: List<Pair<String, SuggestionTaxon>>)
+private class Propositions(val liste: List<SuggestionTaxon>, val normalisees: List<Pair<String, SuggestionTaxon>>) {
+    /** Les noms scientifiques d'abord, pour l'interrupteur « Nom scientifique ». */
+    val latinsDabord by lazy { normalisees.partition { it.second.latin }.let { (latins, francais) -> latins + francais } }
+}
+
+/** Ce dont dépendent les propositions filtrées. */
+private data class Filtre(val texte: String, val propositions: Propositions?, val choisi: String?, val scientifique: Boolean)
 
 /** Les espèces qui ressemblent à ce qu'une dictée non reconnue a [entendu]. [enCours] : la phrase
  *  n'est pas finie, ces espèces ne servent que si le texte entendu ne commence aucun nom proposé. */
@@ -87,6 +94,11 @@ class EtatChampEspece(
     /** Le groupe choisi dans la palette, null : « Toutes espèces » (ticket n° 4). */
     var taxon by mutableStateOf(taxonInitial)
         private set
+
+    /** Interrupteur « Nom scientifique », mémorisé : le nom que la liste montre en premier et que le relevé
+     *  garde, scientifique ou français. La recherche porte sur les deux dans tous les cas. */
+    var nomScientifique by mutableStateOf(preferences.nomScientifique())
+        private set
     var texte by mutableStateOf("")
         private set
 
@@ -108,7 +120,7 @@ class EtatChampEspece(
     private var vocaux by mutableStateOf<Vocaux?>(null)
 
     /** La liste déroulante : les espèces proches de la dictée, sinon les propositions filtrées. */
-    val suggestions: List<SuggestionTaxon> get() = vocaux?.takeUnless { it.cedeAuFiltre() }?.liste ?: filtrees
+    val suggestions: List<SuggestionTaxon> get() = vocaux?.takeUnless { it.cedeAuFiltre() }?.liste?.nommees(nomScientifique) ?: filtrees
 
     /** Ce que la dictée a entendu, tant que la liste montre les espèces qui lui ressemblent ; la
      *  ligne sous le champ le dit à la place du statut. */
@@ -125,7 +137,12 @@ class EtatChampEspece(
      *  choix referme la liste, comme `performCompletion` d'AutoCompleteTextView). */
     private var texteChoisi by mutableStateOf<String?>(null)
 
-    val recherche = RechercheTaxRef(portee) { nom -> services.taxRefService.rechercher(nom, taxon, idListe) }
+    val recherche = RechercheTaxRef(portee) { nom ->
+        val scientifique = nomScientifique
+        val statut = services.taxRefService.rechercher(nom, taxon, idListe, scientifique = scientifique)
+        // Sans nom français, l'espèce est retenue sous son nom scientifique.
+        if (scientifique && statut is TaxRefStatut.Trouve) statut.copy(nomFrancais = null) else statut
+    }
 
     /** Le jeu de données du relevé a pu changer (« Détails ») : sa liste de taxons fait les
      *  propositions, et le texte tapé est re-résolu. */
@@ -189,9 +206,11 @@ class EtatChampEspece(
         }
         // Filtre des propositions à chaque frappe, hors du fil de l'interface (jusqu'à 130 000 noms).
         portee.launch {
-            snapshotFlow { Triple(texte, propositions, texteChoisi) }.collectLatest { (requete, p, choisi) ->
+            snapshotFlow { Filtre(texte, propositions, texteChoisi, nomScientifique) }.collectLatest { (requete, p, choisi, scientifique) ->
                 filtrees = if (p == null || requete.isEmpty() || requete == choisi) emptyList()
-                else withContext(calcul) { filtrerSuggestions(p.normalisees, p.liste, requete) }
+                else withContext(calcul) {
+                    filtrerSuggestions(if (scientifique) p.latinsDabord else p.normalisees, p.liste, requete).nommees(scientifique)
+                }
             }
         }
     }
@@ -205,6 +224,18 @@ class EtatChampEspece(
         preferences.memoiserTaxon(nouveau)
         rafraichirPropositions()
         recherche.relancer(texte)
+    }
+
+    /** Change la langue des noms. Une espèce déjà reconnue ou choisie reste, sous son autre nom ; un texte
+     *  en cours de frappe ne bouge pas, sa liste change de langue. */
+    fun basculerNomScientifique(actif: Boolean) {
+        nomScientifique = actif
+        preferences.memoiserNomScientifique(actif)
+        val cdNom = (recherche.statut as? TaxRefStatut.Trouve)?.cdNom ?: return
+        val sci = entrees[cdNom]?.sciNom?.takeIf { it.isNotEmpty() } ?: return
+        val francais = if (actif) null else nomsFrancais[cdNom]?.firstOrNull { it.isNotBlank() }
+        poserChoix(francais ?: sci)
+        recherche.poser(TaxRefStatut.Trouve(cdNom, sci, francais), texte)
     }
 
     fun saisir(nouveau: String) {
@@ -265,9 +296,10 @@ class EtatChampEspece(
             // Le texte ou le périmètre ont changé entre-temps : ces espèces ne répondent plus à rien.
             if (texte != entendu || perimetre != (taxon to idListe)) return@launch
             val reconnue = (statut as? TaxRefStatut.Trouve)?.let { trouve ->
-                // Telle que la liste la propose ici : par un nom français, sinon par son nom scientifique.
+                // Telle que la liste la propose ici ([suggestions] la montre dans la langue choisie).
                 propositions?.liste?.firstOrNull { it.cdNom == trouve.cdNom }
-                    ?: SuggestionTaxon(premierNomFrancais(trouve) ?: trouve.nomScientifique, trouve.cdNom)
+                    ?: premierNomFrancais(trouve)?.let { SuggestionTaxon(it, trouve.cdNom, trouve.nomScientifique) }
+                    ?: SuggestionTaxon(trouve.nomScientifique, trouve.cdNom, latin = true)
             }
             val liste = listOfNotNull(reconnue) + proches.filter { it.cdNom != reconnue?.cdNom }
             // Rien de reconnu : le statut du texte entendu (« Nom invalide »), que la ligne « Entendu »

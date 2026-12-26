@@ -54,6 +54,13 @@ class PreferencesGeoMys(private val prefs: Settings) {
         prefs.putString(CLE_DERNIER_TAXON, taxon?.name ?: TOUTES)
     }
 
+    /** Interrupteur « Nom scientifique » des écrans de saisie (`saisie_nom_sci`). */
+    fun nomScientifique(): Boolean = prefs.getBoolean(CLE_NOM_SCI, false)
+
+    fun memoiserNomScientifique(actif: Boolean) {
+        prefs.putBoolean(CLE_NOM_SCI, actif)
+    }
+
     /** Fond de carte choisi (`fond_carte`) : nom du fond en ligne, ou `mbtiles:<fichier>` pour une
      *  carte hors ligne. Null tant que l'utilisateur n'a rien choisi. */
     var fondCarte: String?
@@ -82,6 +89,7 @@ class PreferencesGeoMys(private val prefs: Settings) {
     private companion object {
         const val CLE_MODE = "mode_saisie"
         const val CLE_DERNIER_TAXON = "saisie_dernier_taxon"
+        const val CLE_NOM_SCI = "saisie_nom_sci"
 
         /** « Toutes espèces », à la place du nom d'un groupe : une version de l'application qui ne le
          *  connaît pas lit alors « aucun groupe ». */

@@ -91,6 +91,7 @@ class SaisieReleveViewModel(
 
     val groupes: List<Taxon>? get() = champ.groupes
     val taxon: Taxon? get() = champ.taxon
+    val nomScientifique: Boolean get() = champ.nomScientifique
     val texte: String get() = champ.texte
     val suggestions: List<SuggestionTaxon> get() = champ.suggestions
     val recherche get() = champ.recherche
@@ -140,6 +141,8 @@ class SaisieReleveViewModel(
     }
 
     fun choisirTaxon(nouveau: Taxon?) = champ.choisirTaxon(nouveau)
+
+    fun basculerNomScientifique(actif: Boolean) = champ.basculerNomScientifique(actif)
 
     fun saisir(nouveau: String) = champ.saisir(nouveau)
 

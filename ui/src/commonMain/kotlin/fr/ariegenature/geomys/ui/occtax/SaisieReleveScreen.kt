@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -82,6 +83,7 @@ import fr.ariegenature.geomys.ui.composants.BoutonAlerte
 import fr.ariegenature.geomys.ui.composants.BoutonContour
 import fr.ariegenature.geomys.ui.composants.BoutonIos
 import fr.ariegenature.geomys.ui.composants.DialogueConfirmation
+import fr.ariegenature.geomys.ui.composants.Interrupteur
 import fr.ariegenature.geomys.ui.composants.LocalToasts
 import fr.ariegenature.geomys.ui.composants.SymboleSf
 import fr.ariegenature.geomys.ui.composants.afficher
@@ -152,11 +154,17 @@ fun SaisieReleveScreen(
         if (ios) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = PLACE_BOUTON_FLOTTANT)) {
                 BandeauNavigation(vm.typeSaisieLabel, onAccueil, titreIos = TITRE)
-                // 20 pt entre le bandeau, les groupes, « Détails » et le champ espèce, comme en
+                // 20 pt entre le bandeau, les groupes, « Nom scientifique » et le champ espèce, comme en
                 // saisie mono (demande du 19 octobre).
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     PaletteGroupes(vm.groupes, vm.taxon, vm::choisirTaxon, Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp))
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+                    // Le Toggle SwiftUI garde sa taille (libellé, puis l'interrupteur) ; l'espace restant
+                    // le sépare de « Détails ».
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Nom scientifique", fontSize = 13.sp, color = Color.White)
+                        Spacer(Modifier.width(8.dp))
+                        Interrupteur(vm.nomScientifique, vm::basculerNomScientifique, teinteIos = CouleursGeoMys.vert)
+                        Spacer(Modifier.weight(1f))
                         BoutonDetailsIos(vm::ouvrirDetails)
                     }
                     ChampEspece(
@@ -197,7 +205,14 @@ fun SaisieReleveScreen(
                     BandeauNavigation(vm.typeSaisieLabel, onAccueil, Modifier.padding(bottom = 12.dp))
                     Text(TITRE, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 12.dp))
                     PaletteGroupes(vm.groupes, vm.taxon, vm::choisirTaxon, Modifier.padding(bottom = 12.dp))
-                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.End) {
+                    // L'interrupteur à gauche, « Détails » à droite.
+                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.defaultMinSize(minHeight = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Nom scientifique", fontSize = 13.sp)
+                            Spacer(Modifier.width(16.dp))
+                            Interrupteur(vm.nomScientifique, vm::basculerNomScientifique)
+                        }
+                        Spacer(Modifier.weight(1f))
                         BoutonContour(
                             "Détails",
                             vm::ouvrirDetails,
