@@ -160,6 +160,46 @@ class NouvelleVisiteTest {
         assertEquals(listOf("42", "8"), poses(42, 42, 8), "l'utilisateur connecté, même hors de la liste")
     }
 
+    /** Ticket n° 1. Les champs tels que les déclarent les protocoles STERF (`determiner`), pelotes de
+     *  réjection (`determinateur`, à choix multiple) et pelouses sèches (`observers` en datalist). */
+    @Test
+    fun le_determinateur_et_les_observateurs_en_datalist_prennent_l_utilisateur_connecte() = runTest {
+        fun personnes(nom: String, multiple: Boolean) =
+            nom to prop(nom, "datalist", obligatoire = true, apiUrl = "users/menu/1", multiple = multiple).copy(typeUtil = "user", keyValue = "id_role", keyLabel = "nom_complet")
+        val objet = visite.copy(
+            properties = linkedMapOf(
+                personnes("observers", multiple = true),
+                personnes("determiner", multiple = false),
+                personnes("determinateur", multiple = true),
+                // Un autre champ d'utilisateurs, et une méthode de détermination : rien.
+                personnes("personnes_affectees", multiple = true),
+                "determination" to prop("determination", "select", "Méthode de détermination").copy(valeurs = listOf("7" to "ADN", "8" to "Vue")),
+            ),
+        )
+        suspend fun poses(connecte: Int?, vararg defauts: Int, deja: String? = null) =
+            NouvelleVisite.enrichirAvecOptions(
+                construireFormulaire(objet).fields.map { if (it.code == "determiner" && deja != null) it.copy(value = deja) else it },
+                objet, null, connecte, "Connecté", defauts.toList(),
+            ) { p -> options[p.apiUrl] }.first.associate { it.code to it.value }
+
+        val seul = poses(7)
+        assertEquals(listOf("7"), seul["observers"])
+        assertEquals("7", seul["determiner"])
+        assertEquals(listOf("7"), seul["determinateur"])
+        assertNull(seul["personnes_affectees"])
+        assertNull(seul["determination"])
+
+        val equipe = poses(7, 3, 7)
+        assertEquals(listOf("3", "7"), equipe["observers"], "les observateurs par défaut des Paramètres")
+        assertEquals("7", equipe["determiner"], "le déterminateur reste l'utilisateur connecté, comme en OccTax")
+
+        val absent = poses(42)
+        assertNull(absent["observers"], "une datalist ne montre que ses options")
+        assertNull(absent["determiner"])
+        assertNull(poses(null)["determiner"])
+        assertEquals("3", poses(7, deja = "3")["determiner"], "une valeur posée par le protocole reste")
+    }
+
     @Test
     fun une_propriete_masquee_requise_sans_valeur_bloque_comme_sur_le_web() {
         val schema = visite.copy(

@@ -1462,3 +1462,14 @@ Ticket n° 4 : il fallait choisir un groupe, puis dire si l'on cherchait en fran
 - **Essayé sur le même téléphone, avant le retour de l'interrupteur** : « pou ve » et « car syl » en multi-taxons ; en mono-taxon, « carex sylvatica » choisi jusqu'à sa fiche, et « phy col » chez les oiseaux. Rien n'a été enregistré ni envoyé.
 - **Interrupteur essayé sur le même téléphone (26 décembre)** : allumé, « pou ve » et « phy col » donnent le nom scientifique en premier ; une espèce choisie change de nom et reste reconnue ; le réglage pris en mono-taxon se retrouve en multi-taxons. La liste, ouverte au-dessus du champ, recouvre l'interrupteur : il faut la refermer pour le toucher. Rien n'a été enregistré ni envoyé.
 - **Pas essayé** : la dictée au micro, le champ d'espèce des Suivis. Pas compilé ni essayé pour iPhone.
+
+## 102. Monitoring : le déterminateur et tous les champs « observateurs » se remplissent (26 décembre)
+
+Ticket n° 1 : mettre par défaut l'utilisateur connecté comme observateur et déterminateur. Pas encore publié.
+
+- **Observateurs** : ils n'étaient remplis que si le protocole déclare ce champ avec le widget `observers`. Trois des quinze protocoles du téléphone d'essai le déclarent en `datalist` d'utilisateurs (pelotes de réjection, pelouses sèches, piégeages passifs) : le champ y restait vide. Il prend maintenant les observateurs par défaut des Paramètres, sinon l'utilisateur connecté.
+- **Déterminateur** : l'utilisateur connecté, comme en OccTax, même si d'autres observateurs par défaut sont choisis. Le formulaire web du module ne le fait pas.
+- **Quel champ est un déterminateur** : le module n'en définit pas, chaque protocole le nomme. Règle choisie : un champ qui propose une liste d'utilisateurs et dont le code commence par « determin ». Elle trouve les trois des protocoles lus (`determiner` dans STERF et piégeages passifs, `determinateur` dans pelotes de réjection), et pas les méthodes de détermination.
+- Une `datalist` ne montre que ses options : si l'utilisateur connecté n'est pas dans la liste du protocole, le champ reste vide. Une valeur posée par le protocole, ou celle d'une saisie rouverte, reste.
+- **Tests** : `NouvelleVisiteTest`. Suites passées : `core` (1 313) et `ui` (208).
+- **Essayé sur un Galaxy S22 (Android 16, debug, 26 décembre)** : nouvelle visite de « Pelotes de réjection », où « Observateurs » et « Déterminateurs », vides avant la correction, portent l'utilisateur connecté. Visite annulée, rien d'enregistré ni d'envoyé. Pas essayé : le déterminateur d'une observation (STERF, piégeages passifs), qui demande d'enregistrer une visite. Pas compilé ni essayé pour iPhone.

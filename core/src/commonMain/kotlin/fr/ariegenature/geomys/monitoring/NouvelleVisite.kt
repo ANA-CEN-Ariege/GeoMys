@@ -489,6 +489,12 @@ object NouvelleVisite {
     /** Les widgets dont le composant web choisit d'office l'option unique d'un champ requis. */
     private val WIDGETS_A_CHOIX_D_OFFICE = setOf("datalist", "dataset")
 
+    /** Un champ d'utilisateurs qui dit qui a déterminé l'espèce. Le module Monitoring n'en définit pas :
+     *  chaque protocole le nomme, `determiner` (STERF, piégeages passifs) ou `determinateur` (pelotes de
+     *  réjection) parmi ceux lus le 26 décembre 2026. */
+    private fun estDeterminateur(champ: EditableField): Boolean =
+        champ.observateurs && champ.code.startsWith("determin", ignoreCase = true)
+
     /** [valeur] dans le champ, en liste pour un choix multiple. */
     private fun EditableField.avec(valeur: Any): EditableField =
         copy(value = if (viewType == ViewType.SELECT_MULTIPLE) listOf(valeur.toString()) else valeur)
@@ -503,7 +509,8 @@ object NouvelleVisite {
      * - le `default` d'une datalist, s'il désigne une option par sa clé de valeur ;
      * - la date du jour dans les dates de visite ;
      * - dans le champ `observers` affiché, les observateurs par défaut des Paramètres
-     *   ([observateursDefaut]) que propose le protocole, sinon l'utilisateur connecté ([idRole]).
+     *   ([observateursDefaut]) que propose le protocole, sinon l'utilisateur connecté ([idRole]) ;
+     * - dans un déterminateur ([estDeterminateur]), l'utilisateur connecté, ce que le web ne fait pas.
      * Hors ligne, une saisie rouverte dont les options n'ont pu être chargées garde sa valeur
      * ([valeursPreremplies]) en option brute : « Enregistrer les modifications » ne l'efface pas.
      * Rend aussi les champs dont les options n'ont pu être chargées.
@@ -598,20 +605,28 @@ object NouvelleVisite {
                 nouveaux[idx] = f.copy(value = DateHeureDefaut.dateDuJour())
             }
         }
-        // Les observateurs par défaut des Paramètres dans le champ `observers`, s'il est affiché et de
-        // widget `observers` (ticket n° 3) : ceux de la liste du protocole, et l'utilisateur connecté même
-        // hors d'elle, que le menu montre alors avec lui, comme le web. Aucun : l'utilisateur connecté.
-        // Un champ à un seul choix prend le premier.
+        // Les utilisateurs par défaut des champs affichés et vides, à choisir dans une liste d'utilisateurs
+        // ([EditableField.observateurs]) : dans `observers`, les observateurs par défaut des Paramètres
+        // (ticket n° 3), sinon l'utilisateur connecté ; dans un déterminateur, l'utilisateur connecté, comme
+        // en OccTax (ticket n° 1). Seuls ceux de la liste du protocole sont posés ; le widget `observers`
+        // montre l'utilisateur connecté même hors d'elle, comme le web, pas une datalist. Un champ à un seul
+        // choix prend le premier.
         val connecte = idRole?.takeIf { it > 0 }
-        val idx = nouveaux.indexOfFirst { it.code == "observers" }
-        nouveaux.getOrNull(idx)?.let { f ->
-            val prop = visitSchema.properties[f.code] ?: return@let
-            if (!prop.typeWidget.equals("observers", ignoreCase = true) || prop.hiddenBool || f.value != null) return@let
-            val poses = observateursDefaut.filter { o -> o == connecte || f.values.any { it.value == o.toString() } }
-                .ifEmpty { listOfNotNull(connecte) }
+        nouveaux.forEachIndexed { idx, f ->
+            val prop = visitSchema.properties[f.code] ?: return@forEachIndexed
+            if (!f.observateurs || prop.hiddenBool || f.value != null) return@forEachIndexed
+            val defauts = when {
+                f.code == "observers" -> observateursDefaut
+                estDeterminateur(f) -> emptyList()
+                else -> return@forEachIndexed
+            }
+            val horsListe = prop.typeWidget.equals("observers", ignoreCase = true)
+            fun posable(id: Int) = (horsListe && id == connecte) || f.values.any { it.value == id.toString() }
+            val poses = defauts.filter(::posable)
+                .ifEmpty { listOfNotNull(connecte?.takeIf(::posable)) }
                 .let { if (f.viewType == ViewType.SELECT_MULTIPLE) it else it.take(1) }
                 .map { it.toString() }
-            if (poses.isEmpty()) return@let
+            if (poses.isEmpty()) return@forEachIndexed
             val idConnecte = connecte?.toString()
             val valeurs = if (idConnecte !in poses || f.values.any { it.value == idConnecte }) f.values
             else f.values + PropertyValue(idConnecte!!, nomUtilisateur.ifEmpty { idConnecte }, brut = connecte)
