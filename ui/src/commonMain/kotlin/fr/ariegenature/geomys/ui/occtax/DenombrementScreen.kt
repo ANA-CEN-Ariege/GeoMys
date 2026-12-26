@@ -196,10 +196,12 @@ private fun CarteVue(vm: DenombrementViewModel, carte: CarteDenombrement, index:
             )
             if (vm.cartes.size > 1) BoutonSupprimer(36, "Supprimer") { vm.supprimer(index) }
         }
+        // Les cadenas au premier dénombrement : une nouvelle espèce n'en a qu'un.
+        val cadenas = vm.verrous.takeIf { index == 0 }
         // L'ordre du web (counting.component.html) : objet et type, effectifs, stade et sexe, champs
         // additionnels, médias.
         // Objet et type côte à côte (demande du 19 novembre 2026).
-        ChampsNomenclatureEnColonnes(vm.champsAvantEffectifs, { carte.positions[it.champ.code] ?: 0 }) { champ, choix -> carte.positions[champ.champ.code] = choix }
+        ChampsNomenclatureEnColonnes(vm.champsAvantEffectifs, { carte.positions[it.champ.code] ?: 0 }, cadenas) { champ, choix -> carte.positions[champ.champ.code] = choix }
         // Effectifs : « − » | champ | « ＋ ».
         if (vm.minVisible || vm.maxVisible) {
             Row(Modifier.padding(top = if (ios) 0.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -212,7 +214,7 @@ private fun CarteVue(vm: DenombrementViewModel, carte: CarteDenombrement, index:
             }
         }
         // Stade de vie et sexe côte à côte aussi (demande du 19 novembre 2026).
-        ChampsNomenclatureEnColonnes(vm.champsApresEffectifs, { carte.positions[it.champ.code] ?: 0 }) { champ, choix -> carte.positions[champ.champ.code] = choix }
+        ChampsNomenclatureEnColonnes(vm.champsApresEffectifs, { carte.positions[it.champ.code] ?: 0 }, cadenas) { champ, choix -> carte.positions[champ.champ.code] = choix }
         if (carte.additionnels.defsAffiches.isNotEmpty()) ChampsAdditionnelsVue(carte.additionnels)
         // Le bloc Médias, si le serveur l'active (`OCCTAX.ENABLE_MEDIAS`).
         if (vm.mediasVisibles) ChampLibelle("Médias", margeHautAndroid = 10, tailleAndroid = 12) {

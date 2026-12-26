@@ -1473,3 +1473,20 @@ Ticket n° 1 : mettre par défaut l'utilisateur connecté comme observateur et d
 - Une `datalist` ne montre que ses options : si l'utilisateur connecté n'est pas dans la liste du protocole, le champ reste vide. Une valeur posée par le protocole, ou celle d'une saisie rouverte, reste.
 - **Tests** : `NouvelleVisiteTest`. Suites passées : `core` (1 313) et `ui` (208).
 - **Essayé sur un Galaxy S22 (Android 16, debug, 26 décembre)** : nouvelle visite de « Pelotes de réjection », où « Observateurs » et « Déterminateurs », vides avant la correction, portent l'utilisateur connecté. Visite annulée, rien d'enregistré ni d'envoyé. Pas essayé : le déterminateur d'une observation (STERF, piégeages passifs), qui demande d'enregistrer une visite. Pas compilé ni essayé pour iPhone.
+
+## 103. Verrouiller un champ d'une espèce à la suivante (26 décembre)
+
+Ticket n° 7 : la fonction d'Occtax-mobile qui verrouille des champs entre plusieurs saisies, par exemple la technique d'observation lors d'un point d'écoute. Pas encore publié.
+
+- **Un cadenas au bout du libellé** des champs de la fiche de l'observation, en mode pro comme en mode simplifié. Fermé, il garde la valeur du champ : chaque nouvelle espèce du même groupe la prend dès son ajout, dans le relevé en cours et dans les suivants, en multi-taxons comme en mono-taxon.
+- **Repris d'Occtax-mobile** (code lu dans `PnX-SI/gn_mobile_occtax`, branche `master`, le 26 décembre) : un cadenas par champ ; les valeurs vont par règne et groupe (group2_inpn) ; une valeur que le serveur ne propose pas pour l'espèce laisse place à la valeur par défaut ; rien n'est écrit, tout s'oublie à la fermeture de l'appli.
+- **Choix propres à GeoMys** :
+  - les cadenas prennent effet à la validation de la fiche ; une fiche abandonnée ne change rien ;
+  - rouvrir une ancienne observation ne lui impose pas la valeur verrouillée ; si elle en porte une autre, son cadenas est ouvert, et la valider ne change pas le verrou ;
+  - changer de serveur, de compte ou de mode de saisie oublie les verrous ;
+  - les cadenas sont au premier dénombrement ; un dénombrement ajouté en reprend les valeurs verrouillées.
+- **Champs concernés** : les nomenclatures de la caractérisation et du dénombrement, et le déterminateur. **Pas la preuve d'existence** (« Oui » demande une preuve, propre à chaque observation), ni le commentaire ni les champs additionnels, qu'Occtax-mobile sait en partie verrouiller, ni les nombres et les médias.
+- Un libellé trop long pour sa colonne se réduit au lieu de passer sous le cadenas (« Objet du dénombrement »).
+- **Code** : `occtax/VerrousChamps` (règle), `ui/occtax/EtatVerrous` (cadenas d'une fiche). Icônes `ic_lock` et `ic_lock_open` de Material Icons (Apache 2.0).
+- **Tests** : `VerrousChampsTest` (4), `SaisieSimplifieeEcransTest` (2 de plus). Suites passées : `core` (1 317) et `ui` (210).
+- **Essayé sur un Galaxy S22 (Android 16, debug, 26 décembre)**, en mono-taxon et mode pro, rien d'enregistré ni d'envoyé : « Entendu » verrouillé pour le Merle noir, repris par la Mésange bleue dans une nouvelle saisie, pas par le Renard roux ; oublié après la fermeture de l'appli. Pas essayé sur le téléphone : la saisie multi-taxons et le mode simplifié (couverts par les tests). Pas compilé ni essayé pour iPhone.

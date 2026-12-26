@@ -33,6 +33,7 @@ import fr.ariegenature.geomys.occtax.ChampNomenclature
 import fr.ariegenature.geomys.occtax.DetailsReleveFormulaire
 import fr.ariegenature.geomys.occtax.EspeceReleve
 import fr.ariegenature.geomys.occtax.FormulairesEspece
+import fr.ariegenature.geomys.occtax.VerrousChamps
 import fr.ariegenature.geomys.occtax.determinateurParDefaut
 import fr.ariegenature.geomys.saisie.ChampsAdditionnels
 import fr.ariegenature.geomys.saisie.ChampsTaxon
@@ -74,8 +75,9 @@ class CaracterisationViewModel(
 
     private val tous = basiques + enTete + avances
 
-    /** Position choisie de chaque champ, par code. Pas de report d'une espèce à l'autre : la valeur de
-     *  l'espèce, sinon le défaut du serveur. */
+    /** Position choisie de chaque champ, par code : la valeur de l'espèce, sinon le défaut du serveur. Seul
+     *  un champ verrouillé se reporte d'une espèce à l'autre, à l'ajout de l'espèce
+     *  ([fr.ariegenature.geomys.occtax.VerrousChamps]). */
     val positions = mutableStateMapOf<String, Int>().apply {
         tous.forEach { c ->
             put(c.champ.code, FormulairesEspece.positionInitiale(c, FormulairesEspece.valeurOccurrence(espece, c.champ), nomenclatures))
@@ -144,6 +146,16 @@ class CaracterisationViewModel(
         )
     }
 
+    /** Les valeurs verrouillables, par code. */
+    private fun valeursVerrouillables(): Map<String, String> =
+        valeursRetenues() + listOfNotNull(determinateur?.let { VerrousChamps.DETERMINATEUR to it.trim() })
+
+    /** Les cadenas de ces champs. */
+    val verrous = EtatVerrous(services.verrous, espece, valeursVerrouillables())
+
+    /** ✓ de toute la fiche : les cadenas prennent effet. */
+    fun retenirVerrous() = verrous.enregistrer(valeursVerrouillables())
+
     /** Les valeurs saisissables, pour la garde de sortie. */
     private fun valeurs(): List<Any?> =
         listOf(positions.toMap(), determinateur, textesPreuves.toMap(), commentaire, additionnels?.collecter())
@@ -151,7 +163,7 @@ class CaracterisationViewModel(
     private val initiales = valeurs()
 
     /** L'écran a changé depuis son ouverture. */
-    fun modifie(): Boolean = valeurs() != initiales
+    fun modifie(): Boolean = valeurs() != initiales || verrous.modifie()
 
     /** ✓ : l'espèce caractérisée, ou le message d'un champ obligatoire vide (l'écran reste). */
     fun valider(): Pair<EspeceReleve?, String?> {

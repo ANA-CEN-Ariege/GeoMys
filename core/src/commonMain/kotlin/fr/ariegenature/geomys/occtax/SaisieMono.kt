@@ -44,6 +44,7 @@ class SaisieMono(
     private val config: GeoNatureConfig,
     taxonInitial: Taxon,
     additionnelsIntercales: Map<String, String>? = null,
+    private val verrous: VerrousChamps? = null,
     private val maintenant: () -> Long = ::maintenantMillis,
 ) {
     // Le déterminateur du web pour chaque taxon, caractérisation ouverte ou non.
@@ -132,16 +133,19 @@ class SaisieMono(
      *  alors, règle les valeurs de la série pour elle. La même espèce garde les valeurs de la série :
      *  celles du modèle, ou celles de la série démarrée ([SessionSaisieOcctax.modeleMono]) si une autre
      *  espèce a été choisie entre-temps sans que sa fiche soit validée. Une autre espèce repart des
-     *  valeurs par défaut, comme une espèce ajoutée en multi-taxons. */
+     *  valeurs par défaut et des champs verrouillés de son groupe ([verrous]), comme une espèce ajoutée en
+     *  multi-taxons. */
     fun choisirEspece(taxon: Taxon, nom: String, cdNom: Int) {
         val m = _modele.value
         val serie = session.modeleMono?.takeIf { it.cdNom == cdNom }
-        val base = when {
-            m.cdNom == cdNom -> m
-            serie != null -> especeDepuisObservation(serie)
-            else -> EspeceReleve(taxon, "", null, determinateur = determinateurParDefaut(config))
-        }
-        poserModele(base.copy(taxon = taxon, espece = nom, cdNom = cdNom))
+        fun posee(base: EspeceReleve) = base.copy(taxon = taxon, espece = nom, cdNom = cdNom)
+        poserModele(
+            when {
+                m.cdNom == cdNom -> posee(m)
+                serie != null -> posee(especeDepuisObservation(serie))
+                else -> posee(EspeceReleve(taxon, "", null, determinateur = determinateurParDefaut(config))).let { verrous?.appliquer(it) ?: it }
+            },
+        )
     }
 
     /** La fiche de la série validée : le modèle transformé. */

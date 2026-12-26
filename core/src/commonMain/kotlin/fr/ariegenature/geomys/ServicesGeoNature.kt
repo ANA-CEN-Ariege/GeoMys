@@ -49,6 +49,7 @@ import fr.ariegenature.geomys.occhab.altitudesMnt
 import fr.ariegenature.geomys.occtax.DisponibiliteProfils
 import fr.ariegenature.geomys.occtax.ProfilsStore
 import fr.ariegenature.geomys.occtax.ProfilsTaxons
+import fr.ariegenature.geomys.occtax.VerrousChamps
 import fr.ariegenature.geomys.plateforme.exclureDesSauvegardes
 import fr.ariegenature.geomys.plateforme.rendreAuxSauvegardes
 import fr.ariegenature.geomys.store.CachesSynchronises
@@ -193,6 +194,9 @@ class ServicesGeoNature(val socle: Socle) {
         } catch (_: Exception) {
         }
     }
+
+    /** Les champs verrouillés d'une espèce à la suivante, le temps de l'exécution de l'appli. */
+    val verrous = VerrousChamps(config, preferences, nomenclatures, taxRef)
 
     val taxRefLocal = TaxRefLocal(taxRef, nomenclatures)
     val taxRefService = TaxRefService(taxRef, taxRefLocal)

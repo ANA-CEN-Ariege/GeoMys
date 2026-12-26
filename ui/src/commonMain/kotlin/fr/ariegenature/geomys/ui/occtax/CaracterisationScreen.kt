@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.ariegenature.geomys.occtax.VerrousChamps
 import fr.ariegenature.geomys.ui.composants.ChampLibelle
 import fr.ariegenature.geomys.ui.composants.ChampTexteFormulaire
 import fr.ariegenature.geomys.ui.composants.SymboleSf
@@ -77,8 +78,8 @@ internal fun ContenuCaracterisation(vm: CaracterisationViewModel) {
  *  biologique. La fiche de l'observation du mode pro le pose avant les dénombrements. */
 @Composable
 internal fun EnTeteCaracterisation(vm: CaracterisationViewModel) {
-    ChampsNomenclatureEnColonnes(vm.enTete, { vm.positions[it.champ.code] ?: 0 }) { champ, choix -> vm.positions[champ.champ.code] = choix }
-    ChampsNomenclatureEnColonnes(vm.basiques, { vm.positions[it.champ.code] ?: 0 }) { champ, choix -> vm.positions[champ.champ.code] = choix }
+    ChampsNomenclatureEnColonnes(vm.enTete, { vm.positions[it.champ.code] ?: 0 }, vm.verrous) { champ, choix -> vm.positions[champ.champ.code] = choix }
+    ChampsNomenclatureEnColonnes(vm.basiques, { vm.positions[it.champ.code] ?: 0 }, vm.verrous) { champ, choix -> vm.positions[champ.champ.code] = choix }
 }
 
 /** Le reste de la caractérisation : la section « Avancé » et les champs additionnels. */
@@ -123,12 +124,13 @@ internal fun SuiteCaracterisation(vm: CaracterisationViewModel) {
         }
         if (vm.avanceOuvert) {
             vm.determinateur?.let { valeur ->
-                ChampLibelle("Déterminateur") {
+                ChampVerrouillable("Déterminateur", vm.verrous.cadenas(VerrousChamps.DETERMINATEUR, vide = valeur.isBlank())) {
                     ChampTexteFormulaire(valeur, { vm.determinateur = it }, clavier = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
                 }
             }
             for (champ in vm.avances) {
-                ChampNomenclatureVue(champ, vm.positions[champ.champ.code] ?: 0, { vm.positions[champ.champ.code] = it }, effacable = false)
+                val position = vm.positions[champ.champ.code] ?: 0
+                ChampNomenclatureVue(champ, position, { vm.positions[champ.champ.code] = it }, effacable = false, cadenas = vm.verrous.cadenas(champ.champ.code, vide = position == 0))
             }
             // Les preuves, seulement quand la preuve d'existence vaut « Oui », comme le web.
             if (vm.preuvesOuvertes) for ((cle, libelle, estUrl) in vm.preuves) {

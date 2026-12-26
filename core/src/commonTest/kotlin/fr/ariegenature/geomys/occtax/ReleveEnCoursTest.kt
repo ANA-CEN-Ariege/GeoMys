@@ -279,7 +279,7 @@ class ReleveEnCoursTest {
         LocalDateTime(2026, 12, jour, heure, minute).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
 
     private fun SessionSaisieOcctax.nouveauA(maintenant: () -> Long) =
-        ReleveEnCours(this, config, OuvertureReleve(geometrie = polygone), null, maintenant)
+        ReleveEnCours(this, config, OuvertureReleve(geometrie = polygone), null, maintenant = maintenant)
 
     private fun details(heure: String?, date: Long, modifiee: Boolean = false) = DetailsReleveResult(
         idDataset = 9, idsObservateurs = emptyList(), nomsObservateurs = emptyList(), additionnels = emptyMap(),

@@ -149,7 +149,8 @@ fun FicheEspeceScreen(
         }
         // Le comportement et « Chant » juste sous les effectifs (demande du 18 novembre 2026).
         vm.champComportement?.let { champ ->
-            ChampNomenclatureVue(champ, vm.positions[champ.champ.code] ?: 0, { vm.positions[champ.champ.code] = it }, effacable = false)
+            val position = vm.positions[champ.champ.code] ?: 0
+            ChampNomenclatureVue(champ, position, { vm.positions[champ.champ.code] = it }, effacable = false, cadenas = vm.verrous?.cadenas(champ.champ.code, vide = position == 0))
             // Oiseau : « Chant » choisit ou retire ce comportement d'un toucher. Ce n'est pas un écran
             // à ouvrir mais une coche : en contour tant que le chant n'est pas choisi, plein et vert
             // une fois choisi (demande du 15 novembre 2026).
@@ -161,7 +162,7 @@ fun FicheEspeceScreen(
         // Sexe et stade de vie, type d'observation et état biologique : deux par ligne, comme sur la
         // fiche du mode pro (demande du 20 novembre 2026). Un champ absent (le sexe d'une plante)
         // décale les suivants ; le dernier d'un nombre impair prend toute la largeur.
-        ChampsNomenclatureEnColonnes(vm.champsDetails, { vm.positions[it.champ.code] ?: 0 }) { champ, choix -> vm.positions[champ.champ.code] = choix }
+        ChampsNomenclatureEnColonnes(vm.champsDetails, { vm.positions[it.champ.code] ?: 0 }, vm.verrous) { champ, choix -> vm.positions[champ.champ.code] = choix }
         vm.additionnelsOccurrence?.let { if (it.defsAffiches.isNotEmpty()) ChampsAdditionnelsVue(it) }
         vm.additionnelsDenombrement?.let { if (it.defsAffiches.isNotEmpty()) ChampsAdditionnelsVue(it) }
         if (vm.commentaireVisible) {

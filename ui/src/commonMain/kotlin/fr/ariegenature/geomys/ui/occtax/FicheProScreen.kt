@@ -40,12 +40,15 @@ import fr.ariegenature.geomys.ui.composants.rememberGardeSortie
 
 /** ✓ de la fiche du mode pro : l'espèce caractérisée et dénombrée, ou le message du premier champ
  *  refusé (la fiche reste). La caractérisation est contrôlée d'abord : le dénombrement efface à sa
- *  validation les fichiers des médias retirés, ce qui ne doit arriver que si tout est accepté. */
+ *  validation les fichiers des médias retirés, ce qui ne doit arriver que si tout est accepté. Les cadenas
+ *  ne prennent effet qu'ensuite. */
 internal fun validerFichePro(caracterisation: CaracterisationViewModel, denombrement: DenombrementViewModel): Pair<EspeceReleve?, String?> {
     val (caracterisee, refusCaracterisation) = caracterisation.valider()
     if (caracterisee == null) return null to refusCaracterisation
     val (denombrements, refusDenombrement) = denombrement.valider()
     if (denombrements == null) return null to refusDenombrement
+    caracterisation.retenirVerrous()
+    denombrement.retenirVerrous()
     return caracterisee.avecDenombrements(denombrements) to null
 }
 

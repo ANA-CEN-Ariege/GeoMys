@@ -31,6 +31,7 @@ import fr.ariegenature.geomys.model.Taxon
 import fr.ariegenature.geomys.model.WidgetType
 import fr.ariegenature.geomys.occtax.GeometrieFinale
 import fr.ariegenature.geomys.occtax.OuvertureReleve
+import fr.ariegenature.geomys.occtax.VerrousChamps
 import fr.ariegenature.geomys.outils.ajouterTaxRefEssai
 import fr.ariegenature.geomys.store.ModeSaisie
 import fr.ariegenature.geomys.store.NomValeur
@@ -262,6 +263,87 @@ class SaisieSimplifieeEcransTest {
         assertEquals("Le dénombrement maximum ne peut pas être inférieur au dénombrement minimum", fiche.valider())
         fiche.saisirMax("")
         assertEquals("Renseignez le nombre max", fiche.valider())
+    }
+
+    /** Ticket n° 7 : le cadenas d'un champ garde sa valeur pour les espèces suivantes du groupe. */
+    @Test
+    fun un_champ_verrouille_passe_a_l_espece_suivante_au_mode_simplifie() = runTest {
+        nomenclatures()
+        val releve = releve(ModeSaisie.SIMPLIFIE)
+        fun fiche(index: Int) = FicheEspeceViewModel(services, releve.releve, index)
+        fun technique(index: Int) = releve.releve.especes.value[index].techniqueObs
+        releve.choisirSuggestion(SuggestionTaxon("Machaon", 54303))
+
+        // Fermé puis abandonné : rien n'est retenu, et la garde de sortie le demande.
+        val abandonnee = fiche(0)
+        assertFalse(abandonnee.modifie())
+        abandonnee.verrous!!.basculer("METH_OBS")
+        assertTrue(abandonnee.modifie())
+        assertFalse(fiche(0).verrous!!.ferme("METH_OBS"))
+
+        val machaon = fiche(0)
+        machaon.positions["METH_OBS"] = machaon.champsDetails.first { it.champ.code == "METH_OBS" }.position("8")
+        machaon.verrous!!.basculer("METH_OBS")
+        assertNull(machaon.valider())
+
+        // Portée dès l'ajout, fiche validée ou non ; son cadenas est fermé, celui des autres champs non.
+        releve.choisirSuggestion(SuggestionTaxon("Flambé", 54496))
+        assertEquals("8", technique(1))
+        val flambe = fiche(1)
+        assertTrue(flambe.verrous!!.ferme("METH_OBS"))
+        assertFalse(flambe.verrous!!.ferme("ETA_BIO"))
+        assertFalse(flambe.modifie())
+
+        // Changer un champ verrouillé change la valeur retenue.
+        flambe.positions["METH_OBS"] = flambe.champsDetails.first { it.champ.code == "METH_OBS" }.position("7")
+        assertNull(flambe.valider())
+        assertEquals("7", services.verrous.valeurs(releve.releve.especes.value[1])["METH_OBS"])
+
+        // Une ancienne observation qui en porte une autre : cadenas ouvert, et la valider ne change rien.
+        val ancienne = fiche(0)
+        assertFalse(ancienne.verrous!!.ferme("METH_OBS"))
+        ancienne.saisirMin("2")
+        assertNull(ancienne.valider())
+        assertEquals("8", technique(0))
+        assertEquals("7", services.verrous.valeurs(releve.releve.especes.value[0])["METH_OBS"])
+
+        val ouverte = fiche(1)
+        ouverte.verrous!!.basculer("METH_OBS")
+        assertNull(ouverte.valider())
+        assertTrue(services.verrous.valeurs(releve.releve.especes.value[1]).isEmpty())
+    }
+
+    /** Ticket n° 7, en mode pro : les cadenas prennent effet quand toute la fiche est acceptée. */
+    @Test
+    fun un_champ_verrouille_passe_a_l_espece_suivante_en_mode_pro() = runTest {
+        nomenclatures()
+        services.nomenclatures.completer(mapOf("OBJ_DENBR" to listOf(NomValeur(90, "Individu", listOf(TaxrefRestriction("all", "all"))))))
+        services.nomenclatures.setDefauts(services.nomenclatures.tousLesDefauts() + ("OBJ_DENBR" to "90"))
+        val releve = releve(ModeSaisie.PRO)
+        releve.choisirSuggestion(SuggestionTaxon("Machaon", 54303))
+        val espece = releve.releve.especes.value.single()
+        val denombrement = DenombrementViewModel(services, espece, 12)
+        val caracterisation = CaracterisationViewModel(services, espece, comportementSeul = false, idDataset = 12)
+        denombrement.cartes[0].positions["STADE_VIE"] = denombrement.champs.first { it.champ.code == "STADE_VIE" }.position("2")
+        denombrement.verrous.basculer("STADE_VIE")
+        caracterisation.verrous.basculer("METH_OBS")
+        caracterisation.determinateur = "DUPONT Alice"
+        caracterisation.verrous.basculer(VerrousChamps.DETERMINATEUR)
+        assertTrue(denombrement.modifie())
+
+        denombrement.ajouter()
+        assertEquals(denombrement.cartes[0].positions["STADE_VIE"], denombrement.cartes[1].positions["STADE_VIE"], "un dénombrement ajouté aussi")
+        denombrement.supprimer(1)
+
+        denombrement.saisirMin(denombrement.cartes[0], "")
+        assertNull(validerFichePro(caracterisation, denombrement).first)
+        assertTrue(services.verrous.valeurs(espece).isEmpty(), "fiche refusée : rien n'est retenu")
+        denombrement.saisirMin(denombrement.cartes[0], "1")
+        assertNotNull(validerFichePro(caracterisation, denombrement).first)
+
+        releve.choisirSuggestion(SuggestionTaxon("Flambé", 54496))
+        val flambe = releve.releve.especes.value[1]
+        assertEquals(listOf("2", "7", "DUPONT Alice"), listOf(flambe.stadeVie, flambe.techniqueObs, flambe.determinateur))
     }
 
     /** 14 novembre 2026 : pour une plante, ni sexe, ni comportement. */

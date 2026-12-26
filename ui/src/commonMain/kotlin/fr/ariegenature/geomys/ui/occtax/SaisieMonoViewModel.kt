@@ -92,7 +92,7 @@ class SaisieMonoViewModel(
 
     private val taxonDepart = modeleRepris?.let { it.taxon ?: Taxon.OISEAU } ?: services.preferences.dernierTaxon() ?: Taxon.OISEAU
 
-    val saisie = SaisieMono(session, config, taxonDepart, additionnels)
+    val saisie = SaisieMono(session, config, taxonDepart, additionnels, services.verrous)
 
     /** Le champ espèce : groupe (« Toutes espèces » s'il est le dernier choix de la palette ; une série
      *  reprise garde le sien), texte, propositions (la liste du jeu de données de la série), statut TaxRef. */

@@ -51,12 +51,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -80,6 +82,8 @@ import fr.ariegenature.geomys.ui.composants.barreChampObligatoire
 import fr.ariegenature.geomys.ui.composants.estIos
 import fr.ariegenature.geomys.ui.ressources.Res
 import fr.ariegenature.geomys.ui.ressources.coche
+import fr.ariegenature.geomys.ui.ressources.ic_lock
+import fr.ariegenature.geomys.ui.ressources.ic_lock_open
 import fr.ariegenature.geomys.ui.theme.CouleursGeoMys
 import fr.ariegenature.geomys.ui.theme.FondGeoMys
 import org.jetbrains.compose.resources.painterResource
@@ -244,10 +248,11 @@ fun FormulaireEnEcranPlein(
  *  d'entrée vide : le libellé du champ en invite, une croix pour vider le choix (position 0) ; une
  *  liste obligatoire vide porte la barre rouge, la bordure rouge du web. Sans [effacable], pas de
  *  croix : les fiches d'observation n'en montrent plus (demande du 19 novembre 2026), un choix s'y
- *  change mais ne s'y vide plus ; les détails du relevé gardent la leur. */
+ *  change mais ne s'y vide plus ; les détails du relevé gardent la leur. [cadenas] : celui qui garde la
+ *  valeur pour les espèces suivantes (ticket n° 7). */
 @Composable
-fun ChampNomenclatureVue(champ: ChampNomenclature, position: Int, onChoix: (Int) -> Unit, modifier: Modifier = Modifier, effacable: Boolean = true) {
-    ChampLibelle(champ.libelle, modifier) {
+fun ChampNomenclatureVue(champ: ChampNomenclature, position: Int, onChoix: (Int) -> Unit, modifier: Modifier = Modifier, effacable: Boolean = true, cadenas: Cadenas? = null) {
+    ChampVerrouillable(champ.libelle, cadenas, modifier) {
         Box(Modifier.fillMaxWidth().barreChampObligatoire(champ.obligatoire && position == 0)) {
             ListeDeroulante(champ.libelles.drop(1), position - 1, { onChoix(it + 1) }, invite = champ.libelle, onEffacer = if (effacable) ({ onChoix(0) }) else null)
         }
@@ -258,16 +263,62 @@ fun ChampNomenclatureVue(champ: ChampNomenclature, position: Int, onChoix: (Int)
  *  et type du dénombrement, technique d'observation et état biologique ; le 20 novembre, sexe, stade
  *  de vie, type d'observation et état biologique de la fiche simplifiée) ; un champ seul, ou le dernier
  *  d'un nombre impair, garde toute la largeur. Les listes sont alignées par le bas : un libellé sur
- *  deux lignes ne décale pas sa voisine. */
+ *  deux lignes ne décale pas sa voisine. [verrous] : les cadenas de ces champs. */
 @Composable
-internal fun ChampsNomenclatureEnColonnes(champs: List<ChampNomenclature>, position: (ChampNomenclature) -> Int, onChoix: (ChampNomenclature, Int) -> Unit) {
+internal fun ChampsNomenclatureEnColonnes(
+    champs: List<ChampNomenclature>,
+    position: (ChampNomenclature) -> Int,
+    verrous: EtatVerrous? = null,
+    onChoix: (ChampNomenclature, Int) -> Unit,
+) {
+    fun cadenas(champ: ChampNomenclature) = verrous?.cadenas(champ.champ.code, vide = position(champ) == 0)
     for (ligne in champs.chunked(2)) {
         if (ligne.size == 1) {
-            ChampNomenclatureVue(ligne[0], position(ligne[0]), { onChoix(ligne[0], it) }, effacable = false)
+            ChampNomenclatureVue(ligne[0], position(ligne[0]), { onChoix(ligne[0], it) }, effacable = false, cadenas = cadenas(ligne[0]))
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-                for (champ in ligne) ChampNomenclatureVue(champ, position(champ), { onChoix(champ, it) }, Modifier.weight(1f), effacable = false)
+                for (champ in ligne) ChampNomenclatureVue(champ, position(champ), { onChoix(champ, it) }, Modifier.weight(1f), effacable = false, cadenas = cadenas(champ))
             }
+        }
+    }
+}
+
+/** Un champ et son libellé, avec au bout du libellé le [cadenas] qui garde sa valeur pour les espèces
+ *  suivantes du même groupe : ouvert et gris, ou fermé et jaune ; estompé et inerte si le champ est vide. */
+@Composable
+internal fun ChampVerrouillable(libelle: String, cadenas: Cadenas?, modifier: Modifier = Modifier, champ: @Composable () -> Unit) {
+    if (cadenas == null) {
+        ChampLibelle(libelle, modifier, champ = champ)
+        return
+    }
+    Box(modifier) {
+        ChampLibelle(libelle, reserveFin = 20.dp, champ = champ)
+        BoutonCadenas(libelle, cadenas, Modifier.align(Alignment.TopEnd))
+    }
+}
+
+/** Le cadenas : la zone à toucher couvre la marge au-dessus du libellé, l'icône est à sa hauteur. */
+@Composable
+private fun BoutonCadenas(libelle: String, cadenas: Cadenas, modifier: Modifier) {
+    val ios = estIos
+    val description = if (cadenas.ferme) "Déverrouiller : $libelle" else "Verrouiller : $libelle"
+    val couleur = if (cadenas.ferme) CouleursGeoMys.jauneClair else GRIS_TITRE_CHAMP
+    Box(
+        modifier
+            .size(width = 44.dp, height = if (ios) 22.dp else 32.dp)
+            .clickable(enabled = cadenas.actif, role = Role.Button, onClick = cadenas.onBasculer)
+            .alpha(if (cadenas.actif) 1f else 0.38f),
+        contentAlignment = if (ios) Alignment.TopEnd else Alignment.BottomEnd,
+    ) {
+        if (ios) {
+            SymboleSf(if (cadenas.ferme) "lock.fill" else "lock.open", 13f, listOf(couleur), description = description)
+        } else {
+            Icon(
+                painterResource(if (cadenas.ferme) Res.drawable.ic_lock else Res.drawable.ic_lock_open),
+                description,
+                Modifier.padding(bottom = 2.dp).size(18.dp),
+                tint = couleur,
+            )
         }
     }
 }

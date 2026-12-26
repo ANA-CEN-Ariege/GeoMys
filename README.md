@@ -141,6 +141,8 @@ Changer de serveur vide les caches et les sélections qui en dépendent ; si l'a
 
 En mode pro, le panneau de chargement affiche six compteurs : **Taxons** (`cd_nom` distincts), **Protocoles**, **Nomenclatures**, **Listes**, **Observateurs** et **Stations OccHab** ; la ligne Protocoles est masquée sans protocole, la ligne Stations OccHab sans accès à OccHab. Pour les taxons, un bouton **Détails** liste le cache par liste ; toucher une liste montre ses taxons. Sous le champ **Listes**, une ligne indique le nombre de taxons de la liste choisie, ou avertit si elle est absente du cache ou vide.
 
+Dans la fiche d'une observation OccTax, le **cadenas** d'un champ garde sa valeur pour les espèces suivantes du même groupe, jusqu'à la fermeture de l'appli.
+
 Dans la saisie OccTax, le bouton **Détails** du relevé modifie le jeu de données et les observateurs de ce relevé (et ses champs additionnels) ; le bouton « i » de la carte, « Détails communs de la saisie », les règle pour les relevés suivants.
 
 ## Écran d'accueil
@@ -299,7 +301,7 @@ Les défauts de GeoMys-Android que le portage reproduisait sont corrigés ([`LOT
 | `androidApp/` | Application Android : `MainActivity`, services au premier plan (suivi GPS, chargement des données), manifeste, icônes. |
 | `iosApp/` | Projet Xcode de l'application iOS, qui affiche l'interface Compose. |
 | `outils/` | Outils de développement : la vérification avant de pousser (`verifier.sh`), les attendus d'org.json tirés des sources d'Android (`reference-org-json/`), un GeoNature simulé pour l'authentification (`geonature-simule/`), le serveur de tuiles et le générateur de MBTiles de test (`prototype-carte/`), la liste des routes GeoNature appelées par l'appli (`lister_endpoints_geonature.py`) et la vérification d'un serveur GeoNature route par route (`verifier_serveur_geonature.py`). |
-| `licences/` | Texte des licences des codes repris d'autres projets (Apache 2.0 pour org.json, les icônes de Material Components et `ic_menu_delete` d'AOSP). |
+| `licences/` | Texte des licences des codes repris d'autres projets (Apache 2.0 pour org.json, les icônes de Material Components et de Material Icons, et `ic_menu_delete` d'AOSP). |
 | `docs/` | Captures et documents annexes. |
 | `INVENTAIRE.md`, `inventaire/` | Inventaire de ce qui est partageable dans GeoMys-Android, et suivi du portage. |
 | `MODES-SAISIE.md`, `MODES-SAISIE.html` | Les différences entre mode pro et mode simplifié, à tenir à jour à chaque changement de l'un ou de l'autre mode. |

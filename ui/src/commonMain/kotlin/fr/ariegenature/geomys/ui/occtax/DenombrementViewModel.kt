@@ -63,7 +63,7 @@ class CarteDenombrement(
  *  jeu de données du relevé, dont dépendent les champs additionnels. */
 class DenombrementViewModel(
     private val services: ServicesGeoNature,
-    espece: EspeceReleve,
+    private val espece: EspeceReleve,
     idDataset: Int?,
     avecMedias: Boolean = true,
 ) : ViewModel() {
@@ -114,13 +114,14 @@ class DenombrementViewModel(
     private val initiales = valeurs()
 
     /** L'écran a changé depuis son ouverture. */
-    fun modifie(): Boolean = valeurs() != initiales
+    fun modifie(): Boolean = valeurs() != initiales || verrous.modifie()
 
     private fun carte(d: Denombrement) = CarteDenombrement(
         base = d,
         min = d.nombreMin.toString(),
         max = d.nombreMax.toString(),
-        // La valeur du dénombrement, sinon le défaut du serveur : pas de report d'une espèce à l'autre.
+        // La valeur du dénombrement, sinon le défaut du serveur ; un champ verrouillé se reporte à l'ajout
+        // de l'espèce (VerrousChamps).
         positions = mutableStateMapOf<String, Int>().apply {
             champs.forEach { c ->
                 put(c.champ.code, FormulairesEspece.positionInitiale(c, FormulairesEspece.valeurDenombrement(d, c.champ), nomenclatures))
@@ -130,10 +131,18 @@ class DenombrementViewModel(
         additionnels = EtatChampsAdditionnels(defs, d.additionalFields, observateurs, services.taxRef),
     )
 
-    /** « ＋ Ajouter un dénombrement » : un nouveau, de 1. */
+    /** « ＋ Ajouter un dénombrement » : un nouveau, de 1, avec les valeurs verrouillées du premier. */
     fun ajouter() {
-        cartes.add(carte(Denombrement()))
+        val nouvelle = carte(Denombrement())
+        for ((code, position) in cartes.first().positions) if (verrous.ferme(code)) nouvelle.positions[code] = position
+        cartes.add(nouvelle)
     }
+
+    /** Les cadenas, ceux du premier dénombrement : une nouvelle espèce n'en a qu'un. */
+    val verrous = EtatVerrous(services.verrous, espece, valeursRetenues(cartes.first()))
+
+    /** ✓ de toute la fiche : les cadenas prennent effet. */
+    fun retenirVerrous() = verrous.enregistrer(valeursRetenues(cartes.first()))
 
     /** Supprime le dénombrement [index] (il en reste au moins un) ; les copies locales de ses
      *  médias s'effaceront à la validation. */

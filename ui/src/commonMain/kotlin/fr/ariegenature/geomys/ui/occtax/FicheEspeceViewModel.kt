@@ -156,6 +156,10 @@ class FicheEspeceViewModel(
         return FormulairesEspece.valeurRetenue(c, courant(c), nomenclatures.defautPour(code), positionsInitiales[code] ?: 0, positions[code] ?: 0)
     }
 
+    /** Les valeurs verrouillables, par code, et leurs cadenas ; null si l'espèce n'est plus dans le relevé. */
+    private fun valeursVerrouillables(): Map<String, String> = tousLesChamps.associate { it.champ.code to retenue(it) }
+    val verrous: EtatVerrous? = ouverte?.let { EtatVerrous(services.verrous, it, valeursVerrouillables()) }
+
     // ─── Champs additionnels obligatoires ───
 
     private val requis = releve.requis()
@@ -260,7 +264,7 @@ class FicheEspeceViewModel(
     private val initiales = valeurs()
 
     /** La fiche a changé depuis son ouverture (les médias, déjà écrits, ne comptent pas). */
-    fun modifie(): Boolean = valeurs() != initiales
+    fun modifie(): Boolean = valeurs() != initiales || verrous?.modifie() == true
 
     /** ✓ : écrit la fiche dans l'espèce et rend null, ou rend le message d'un champ refusé (la fiche
      *  reste). L'écriture part de l'espèce telle qu'elle est AU MOMENT du ✓, pas de celle de
@@ -279,6 +283,7 @@ class FicheEspeceViewModel(
         additionnelsOccurrence?.refus()?.let { return it }
         additionnelsDenombrement?.refus()?.let { return it }
         if (!modifie()) return null
+        verrous?.enregistrer(nomenclaturesRetenues)
         val minSaisi = min.takeIf { minVisible }
         val maxSaisi = max.takeIf { maxVisible }
         val occurrence = additionnelsOccurrence?.collecter().orEmpty()

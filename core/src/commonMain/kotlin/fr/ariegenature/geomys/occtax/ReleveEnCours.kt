@@ -190,12 +190,13 @@ data class OuvertureReleve(
 
 /** Le relevé en cours de saisie : ses espèces et ses valeurs communes, enregistrés au fil de l'eau
  *  dans la [session]. Le relevé ouvert est décrit par [ouverture] ; [dernierTaxon] est le groupe
- *  mémorisé de la saisie précédente ; [maintenant], l'horloge. */
+ *  mémorisé de la saisie précédente ; [verrous], les champs verrouillés ; [maintenant], l'horloge. */
 class ReleveEnCours(
     private val session: SessionSaisieOcctax,
     private val config: GeoNatureConfig,
     ouverture: OuvertureReleve,
     dernierTaxon: Taxon?,
+    private val verrous: VerrousChamps? = null,
     maintenant: () -> Long = ::maintenantMillis,
 ) : EspecesModifiables {
     private val _especes = MutableStateFlow<List<EspeceReleve>>(emptyList())
@@ -359,10 +360,11 @@ class ReleveEnCours(
         }
     }
 
-    /** Ajoute une espèce CHOISIE (avec son cd_nom, jamais re-résolu depuis son texte) et enregistre
-     *  le relevé. Rend son rang. */
+    /** Ajoute une espèce CHOISIE (avec son cd_nom, jamais re-résolu depuis son texte), avec les valeurs
+     *  verrouillées de son groupe ([verrous]), et enregistre le relevé. Rend son rang. */
     fun ajouter(taxon: Taxon, espece: String, cdNom: Int?): Int {
-        _especes.value += EspeceReleve(taxon, espece, cdNom, nombre = 1, determinateur = determinateurParDefaut(config))
+        val nouvelle = EspeceReleve(taxon, espece, cdNom, nombre = 1, determinateur = determinateurParDefaut(config))
+        _especes.value += verrous?.appliquer(nouvelle) ?: nouvelle
         synchroniser()
         return _especes.value.lastIndex
     }

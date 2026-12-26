@@ -33,8 +33,11 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +48,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.ariegenature.geomys.ui.theme.CouleursGeoMys
@@ -54,26 +59,45 @@ val GRIS_TITRE_CHAMP = Color(0xFFAAAAAA)
 
 /** Un champ de formulaire de saisie et son [libelle] au-dessus.
  *  - Android : TextView de 13 sp gris, [margeHautAndroid] au-dessus ;
- *  - iOS : `ChampAvecLibelle` de GeoMys-IOS (13 pt blanc 70 %, 4 pt au-dessus du champ). */
+ *  - iOS : `ChampAvecLibelle` de GeoMys-IOS (13 pt blanc 70 %, 4 pt au-dessus du champ).
+ *  [reserveFin] : la place laissée libre au bout du libellé (le cadenas d'un champ) ; il tient alors sur une
+ *  ligne, en plus petit s'il le faut. */
 @Composable
 fun ChampLibelle(
     libelle: String,
     modifier: Modifier = Modifier,
     margeHautAndroid: Int = 12,
     tailleAndroid: Int = 13,
+    reserveFin: Dp = 0.dp,
     champ: @Composable () -> Unit,
 ) {
     if (estIos) {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(libelle, fontSize = 13.sp, color = CouleursGeoMys.blanc70)
+            TitreChamp(libelle, 13, CouleursGeoMys.blanc70, reserveFin)
             champ()
         }
     } else {
         Column(modifier.padding(top = margeHautAndroid.dp)) {
-            Text(libelle, fontSize = tailleAndroid.sp, color = GRIS_TITRE_CHAMP)
+            TitreChamp(libelle, tailleAndroid, GRIS_TITRE_CHAMP, reserveFin)
             champ()
         }
     }
+}
+
+@Composable
+private fun TitreChamp(libelle: String, taille: Int, couleur: Color, reserveFin: Dp) {
+    if (reserveFin == 0.dp) {
+        Text(libelle, fontSize = taille.sp, color = couleur)
+        return
+    }
+    BasicText(
+        libelle,
+        Modifier.padding(end = reserveFin),
+        style = LocalTextStyle.current.copy(color = couleur, fontSize = taille.sp),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = taille.sp, stepSize = 0.25.sp),
+    )
 }
 
 /** Champ de texte d'un formulaire de saisie.

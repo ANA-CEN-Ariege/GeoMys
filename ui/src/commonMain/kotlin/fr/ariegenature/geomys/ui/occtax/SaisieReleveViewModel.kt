@@ -69,7 +69,7 @@ class SaisieReleveViewModel(
     private val config = services.config
     private val preferences = services.preferences
     val session = sessionVm.session
-    val releve = ReleveEnCours(session, config, ouverture, preferences.dernierTaxon())
+    val releve = ReleveEnCours(session, config, ouverture, preferences.dernierTaxon(), services.verrous)
 
     /** La saisie simplifiée (mode choisi dans Paramètres) : chaque espèce ajoutée ouvre sa fiche de
      *  l'observation, au lieu de la caractérisation et du dénombrement. Le mode ne change pas pendant un
