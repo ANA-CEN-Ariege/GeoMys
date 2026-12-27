@@ -1382,7 +1382,7 @@ Signalé par des utilisateurs d'un autre serveur, sous Android, en saisie multi-
 
 ## 96. Monitoring seul : Paramètres se quitte ; la position sur les cartes des Suivis, d'OccHab et de Maps Manager (24 décembre)
 
-Tickets n° 9 et n° 8. Pas encore publié.
+Tickets n° 9 et n° 8. Publié dans la 2.3.0.
 
 - **Compte sans jeu de données d'OccTax (n° 9).** Paramètres exigeait un jeu de données, une liste et un observateur, qui ne servent qu'à OccTax, et le bouton « Monitoring » de l'accueil attendait la même chose.
   - Un compte dont le serveur dit qu'il n'a aucun jeu de données d'OccTax où saisir, mais dont des protocoles sont chargés (`suivisSeuls`), n'a plus rien à y choisir : ni barre rouge, ni blocage. « Monitoring » s'ouvre, la pastille des Paramètres est verte. Les saisies OccTax et OccHab restent grisées.
@@ -1399,7 +1399,7 @@ Tickets n° 9 et n° 8. Pas encore publié.
 
 ## 97. Listes déroulantes : les noms longs se lisent en entier (24 décembre)
 
-Ticket n° 2 : dans les listes, un nom de jeu de données trop long était coupé (« 113024 - RNCFS d'Orlu - Inventaire ciblé d… »), et deux jeux au même début ne se distinguaient pas. Pas encore publié.
+Ticket n° 2 : dans les listes, un nom de jeu de données trop long était coupé (« 113024 - RNCFS d'Orlu - Inventaire ciblé d… »), et deux jeux au même début ne se distinguaient pas. Publié dans la 2.3.0.
 
 - **Les lignes passent à la ligne**, au lieu du défilement latéral proposé dans le ticket : tous les noms se comparent d'un coup d'œil, sans attendre. Une ligne garde 48 dp au moins.
 - **Listes concernées** (Android) : celle des champs qui se filtrent au clavier (`LigneListeAndroid` : Paramètres, détails du relevé et d'une station, habitats, observateurs des Suivis, taxon d'un champ additionnel), que la liste des Paramètres reprend désormais au lieu de sa copie, et celle des champs sans clavier (`ListeDeroulante` : choix des Suivis, nomenclatures, champs additionnels, OccHab). Dans cette dernière, le champ refermé montre aussi le nom entier.
@@ -1410,7 +1410,7 @@ Ticket n° 2 : dans les listes, un nom de jeu de données trop long était coup�
 
 ## 98. Saisie multi-taxons : le marqueur se montre au centre de la carte dès « + » (24 décembre)
 
-Ticket n° 5 : « + » proposait aussitôt « Valider ce point » sans rien montrer sur la carte, alors que valider sans toucher prenait déjà le centre de la carte. Pas encore publié.
+Ticket n° 5 : « + » proposait aussitôt « Valider ce point » sans rien montrer sur la carte, alors que valider sans toucher prenait déjà le centre de la carte. Publié dans la 2.3.0.
 
 - **Le marqueur s'affiche au centre dès « + »** (`pointAuCentre`, `PointAuCentre`) et y reste quand la carte bouge ou zoome : il montre le point que la validation prendrait, dont la règle ne change pas.
 - Un toucher le pose à l'endroit touché, comme avant ; un appui long le glisse et le pose où on le lâche. Une ligne ou un polygone n'en ont pas.
@@ -1420,7 +1420,7 @@ Ticket n° 5 : « + » proposait aussitôt « Valider ce point » sans rien mont
 
 ## 99. OccTax : l'heure du relevé se remplit seule, à côté de sa date (24 décembre)
 
-Ticket n° 6 : l'heure d'un relevé n'était enregistrée que si on la tapait, sous le « + » des détails. Pas encore publié.
+Ticket n° 6 : l'heure d'un relevé n'était enregistrée que si on la tapait, sous le « + » des détails. Publié dans la 2.3.0.
 
 - **Un nouveau relevé prend l'heure de sa création**, au début et à la fin : le web refuse une heure de début sans heure de fin et recopie l'une dans l'autre. Conditions : le serveur montre l'heure de début (`heuresVisibles`) et propose la date du jour, et la date n'a pas été choisie. Sinon, pas d'heure, comme avant. Une heure des détails communs l'emporte.
 - **La date est fixée avec l'heure** : un relevé ouvert à 23 h 50 dont la première espèce est ajoutée après minuit garde la date de la veille.
@@ -1433,7 +1433,7 @@ Ticket n° 6 : l'heure d'un relevé n'était enregistrée que si on la tapait, s
 
 ## 100. Paramètres : plusieurs observateurs par défaut (24 décembre)
 
-Ticket n° 3 : les Paramètres ne gardaient qu'un observateur par défaut ; une équipe devait se ressaisir dans les détails. Pas encore publié.
+Ticket n° 3 : les Paramètres ne gardaient qu'un observateur par défaut ; une équipe devait se ressaisir dans les détails. Publié dans la 2.3.0.
 
 - **Paramètres** : « Observateurs par défaut » se remplit comme les observateurs de « Détails du relevé » : une liste qui se filtre au clavier en ajoute, « ✕ » en retire. Au départ, l'utilisateur connecté ; il se retire aussi, si un autre est choisi, et revient quand le dernier est retiré. Le réglage d'une version précédente est repris tel quel (`observateursDefautAutres` garde les suivants à part).
 - **OccTax** : un nouveau relevé, et chaque « + » du mono-taxon, reprend tous les observateurs par défaut. **Ils sont fixés à la création** : avant, un relevé dont « Détails » n'avait pas été ouvert ne les prenait qu'à l'envoi, et serait parti avec l'équipe réglée ce jour-là. Observateurs en texte libre : leurs noms, séparés par des virgules.
@@ -1446,7 +1446,7 @@ Ticket n° 3 : les Paramètres ne gardaient qu'un observateur par défaut ; une 
 
 ## 101. Choix de l'espèce : un seul champ, toutes espèces, par débuts de mots (24 décembre)
 
-Ticket n° 4 : il fallait choisir un groupe, puis dire si l'on cherchait en français ou en latin, avant de taper un nom. Pas encore publié.
+Ticket n° 4 : il fallait choisir un groupe, puis dire si l'on cherchait en français ou en latin, avant de taper un nom. Publié dans la 2.3.0.
 
 - **« Toutes espèces »**, premier bouton de la palette des groupes, en multi-taxons et en mono-taxon : il réunit les espèces de tous les groupes. L'espèce choisie prend son vrai groupe (`TaxRefCache.groupeDe`) ; un lichen, à la fois dans « Plante » et « Fonge », prend « Fonge », comme dans l'Explorer. Le choix est mémorisé comme un groupe ; au départ, c'est toujours Oiseau.
 - **Débuts de mots** : « pou ve » propose « Pouillot véloce », « car syl » « Carex sylvatica ». D'abord les noms qui commencent par le texte, puis ceux dont les mots commencent ainsi dès le premier, puis plus loin, puis ceux qui le contiennent. Le champ d'espèce des Suivis cherche de même.
@@ -1465,7 +1465,7 @@ Ticket n° 4 : il fallait choisir un groupe, puis dire si l'on cherchait en fran
 
 ## 102. Monitoring : le déterminateur et tous les champs « observateurs » se remplissent (26 décembre)
 
-Ticket n° 1 : mettre par défaut l'utilisateur connecté comme observateur et déterminateur. Pas encore publié.
+Ticket n° 1 : mettre par défaut l'utilisateur connecté comme observateur et déterminateur. Publié dans la 2.3.0.
 
 - **Observateurs** : ils n'étaient remplis que si le protocole déclare ce champ avec le widget `observers`. Trois des quinze protocoles du téléphone d'essai le déclarent en `datalist` d'utilisateurs (pelotes de réjection, pelouses sèches, piégeages passifs) : le champ y restait vide. Il prend maintenant les observateurs par défaut des Paramètres, sinon l'utilisateur connecté.
 - **Déterminateur** : l'utilisateur connecté, comme en OccTax, même si d'autres observateurs par défaut sont choisis. Le formulaire web du module ne le fait pas.
@@ -1476,7 +1476,7 @@ Ticket n° 1 : mettre par défaut l'utilisateur connecté comme observateur et d
 
 ## 103. Verrouiller un champ d'une espèce à la suivante (26 décembre)
 
-Ticket n° 7 : la fonction d'Occtax-mobile qui verrouille des champs entre plusieurs saisies, par exemple la technique d'observation lors d'un point d'écoute. Pas encore publié.
+Ticket n° 7 : la fonction d'Occtax-mobile qui verrouille des champs entre plusieurs saisies, par exemple la technique d'observation lors d'un point d'écoute. Publié dans la 2.3.0.
 
 - **Un cadenas au bout du libellé** des champs de la fiche de l'observation, en mode pro comme en mode simplifié. Fermé, il garde la valeur du champ : chaque nouvelle espèce du même groupe la prend dès son ajout, dans le relevé en cours et dans les suivants, en multi-taxons comme en mono-taxon.
 - **Repris d'Occtax-mobile** (code lu dans `PnX-SI/gn_mobile_occtax`, branche `master`, le 26 décembre) : un cadenas par champ ; les valeurs vont par règne et groupe (group2_inpn) ; une valeur que le serveur ne propose pas pour l'espèce laisse place à la valeur par défaut ; rien n'est écrit, tout s'oublie à la fermeture de l'appli.
@@ -1493,7 +1493,7 @@ Ticket n° 7 : la fonction d'Occtax-mobile qui verrouille des champs entre plusi
 
 ## 104. Relecture de la 2.3.0 : six corrections (27 décembre)
 
-Défauts trouvés en relisant les § 99 à 103, avant leur publication.
+Défauts trouvés en relisant les § 99 à 103, corrigés avant la publication de la 2.3.0.
 
 - **Multi-taxons, « Nom scientifique »** : activé sur un nom tapé en entier et reconnu, il refermait la liste, où l'espèce s'ajoute en la touchant. La liste ne se referme plus que sur une espèce déjà choisie (`EtatChampEspece.basculerNomScientifique`).
 - **Monitoring, saisie rouverte** : un déterminateur laissé vide y prenait l'utilisateur connecté, et partait avec. Il n'est plus rempli que dans une nouvelle saisie, enchaînement compris ; de même pour les observateurs par défaut des Paramètres et un champ `observers` en `datalist`. Un widget `observers` vide reçoit toujours l'utilisateur connecté, comme dans la 2.2.6.
