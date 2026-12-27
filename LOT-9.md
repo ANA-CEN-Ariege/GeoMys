@@ -1491,7 +1491,7 @@ Ticket n° 7 : la fonction d'Occtax-mobile qui verrouille des champs entre plusi
 - **Tests** : `VerrousChampsTest` (4), `SaisieSimplifieeEcransTest` (2 de plus). Suites passées : `core` (1 317) et `ui` (210).
 - **Essayé sur un Galaxy S22 (Android 16, debug, 26 décembre)**, en mono-taxon et mode pro, rien d'enregistré ni d'envoyé : « Entendu » verrouillé pour le Merle noir, repris par la Mésange bleue dans une nouvelle saisie, pas par le Renard roux ; oublié après la fermeture de l'appli. Puis, dans la 2.3.0, en multi-taxons, en mode pro et en mode simplifié : « Entendu » verrouillé pour le Merle noir, repris par la Mésange bleue, pas par le Renard roux. En mode pro, il est aussi repris dans le relevé suivant (Rougegorge familier) et ne l'est plus une fois le cadenas rouvert (Pinson des arbres). Rien d'envoyé. Pas compilé ni essayé pour iPhone.
 
-## 104. Relecture de la 2.3.0 : quatre corrections (27 décembre)
+## 104. Relecture de la 2.3.0 : six corrections (27 décembre)
 
 Défauts trouvés en relisant les § 99 à 103, avant leur publication.
 
@@ -1499,5 +1499,8 @@ Défauts trouvés en relisant les § 99 à 103, avant leur publication.
 - **Monitoring, saisie rouverte** : un déterminateur laissé vide y prenait l'utilisateur connecté, et partait avec. Il n'est plus rempli que dans une nouvelle saisie, enchaînement compris ; de même pour les observateurs par défaut des Paramètres et un champ `observers` en `datalist`. Un widget `observers` vide reçoit toujours l'utilisateur connecté, comme dans la 2.2.6.
 - **Série mono-taxon reprise** : une heure saisie égale à celle du « + » passait pour celle de sa création, et les « + » suivants prenaient l'heure du moment. L'observation dit maintenant si son heure a été posée à la création (`Observation.heuresAutoReleve`), au lieu de le déduire ; une heure choisie dans « Détails » compte comme saisie, même si c'est la même. Les séries commencées avec une version d'essai de la 2.3.0 gardent, une fois reprises, l'heure de leur dernier « + ».
 - **Cadenas et premier dénombrement supprimé** : le cadenas fermé passait au suivant et retenait sa valeur. La valeur verrouillée reste celle du dénombrement supprimé ; le cadenas ne se montre fermé sur le suivant que s'il porte la même (`EtatVerrous.changerPremier`).
-- **Tests** : `ChampEspeceReglesTest`, `NouvelleVisiteTest`, `SaisieMonoTest`, `ChampsDuServeurOcctaxTest`, `SaisieSimplifieeEcransTest`, `AllerRetourJsonTest`.
-- **Essayé par l'utilisateur sur un Galaxy A12 et un iPhone 16** (debug, 27 décembre) : « tests ok ».
+- **« Toutes espèces » sans index des groupes** : index absent, illisible ou vide, rien n'était proposé et la palette était vide. Il est refait des groupes et des règnes en cache (`TaxRefCache.chargerIndexTaxon`).
+- **Noms français coupés à leur virgule** : TaxRef sépare les noms par des virgules, mais quelques-uns en contiennent une. « po ve » proposait « à points de devant jaunes & milieu du ventre fauve », la fin du nom de *Macrophya rufipes*. Une suite qui commence par « à », « a », « avec » ou « sans », une suite en minuscule qui contient « & » et la fin d'une parenthèse restent avec ce qui précède (`TaxRefCache.recollerNoms`). Les noms et les clés déjà en cache sont recollés à la lecture : rien à recharger.
+- **Tests** : `ChampEspeceReglesTest`, `NouvelleVisiteTest`, `SaisieMonoTest`, `ChampsDuServeurOcctaxTest`, `SaisieSimplifieeEcransTest`, `AllerRetourJsonTest`, `ToutesEspecesTest`.
+- **Les quatre premières essayées par l'utilisateur sur un Galaxy A12 et un iPhone 16** (debug, 27 décembre) : « tests ok ».
+- **Les deux dernières essayées par l'utilisateur sur les deux mêmes téléphones** (debug, 27 décembre) : « tests ok ».

@@ -202,7 +202,7 @@ class TaxRefLocal(private val taxRef: TaxRefCache, private val nomenclatures: No
         }
 
         // Toutes espèces (ticket n° 4) : les taxons de tous les groupes de la palette, dont chacun donne
-        // son groupe à l'espèce choisie ([TaxRefCache.groupeDe]). Sans index, la palette est vide aussi.
+        // son groupe à l'espèce choisie ([TaxRefCache.groupeDe]).
         if (taxon == null) {
             return suggestionsPour(Taxon.entries.flatMapTo(HashSet()) { taxRef.indexParTaxon(it).orEmpty() })
         }

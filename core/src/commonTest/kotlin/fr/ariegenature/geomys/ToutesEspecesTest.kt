@@ -20,6 +20,7 @@ package fr.ariegenature.geomys
 
 import com.russhwolf.settings.MapSettings
 import fr.ariegenature.geomys.model.Taxon
+import fr.ariegenature.geomys.occtax.groupesNonVides
 import fr.ariegenature.geomys.store.NomenclatureCache
 import fr.ariegenature.geomys.store.PreferencesGeoMys
 import fr.ariegenature.geomys.store.TaxRefCache
@@ -90,6 +91,62 @@ class ToutesEspecesTest {
         assertEquals(Taxon.INSECTE, taxRef.groupeDe(machaon))
         assertEquals(Taxon.FONGE, taxRef.groupeDe(lichen), "un lichen, plante et champignon dans la palette, est un champignon")
         assertNull(taxRef.groupeDe(bacterie))
+    }
+
+    /** Relecture du 27 décembre 2026 : sans l'index des groupes (absent ou illisible), il est refait des groupes. */
+    @Test
+    fun sans_index_des_groupes_les_especes_restent_proposees() {
+        taxRef.ajouterGroupes(mapOf(merle to "Oiseaux", machaon to "Insectes", lichen to "Lichens"))
+        taxRef.ajouterGroupes1etRegnes(emptyMap(), mapOf(merle to "Animalia", machaon to "Animalia", lichen to "Fungi", bacterie to "Bacteria"))
+        val index = dossier / "index_taxon_v1.json"
+        val casses: List<() -> Unit> = listOf({ systeme.delete(index) }, { systeme.write(index) { writeUtf8("{") } }, { systeme.write(index) { writeUtf8("{}") } })
+        for (casser in casses) {
+            casser()
+            val relu = TaxRefCache(dossier, MapSettings())
+            val local = TaxRefLocal(relu, NomenclatureCache(MapSettings(), relu))
+            assertEquals(
+                listOf("Machaon", "Merle noir", "Papilio machaon", "Turdus merula", "Xanthoria parietina"),
+                local.getSuggestionsTaxon(null).map { it.nom },
+            )
+            assertEquals(setOf(Taxon.OISEAU, Taxon.INSECTE, Taxon.PLANTE, Taxon.FONGE), relu.groupesNonVides(null).toSet(), "la palette")
+            assertEquals(listOf(Taxon.OISEAU, Taxon.INSECTE, Taxon.FONGE, null), listOf(merle, machaon, lichen, bacterie).map(relu::groupeDe))
+        }
+    }
+
+    /** Un nom français de TaxRef qui contient une virgule : « po ve » en proposait la fin seule. */
+    @Test
+    fun un_nom_francais_garde_sa_virgule() {
+        val entier = "Mouche-à-scie noire, à points de devant jaunes & milieu du ventre fauve"
+        assertEquals(listOf(entier), TaxRefCache.separerNomsFrancais(entier))
+        assertEquals(listOf("Rapaces nocturnes (Chouettes, Hiboux)"), TaxRefCache.separerNomsFrancais("Rapaces nocturnes (Chouettes, Hiboux)"))
+        assertEquals(listOf("Staphylin jaune à tête, étuis & anus noirs"), TaxRefCache.separerNomsFrancais("Staphylin jaune à tête, étuis & anus noirs"))
+        for (noms in listOf(listOf("Morelle", "brède morelle"), listOf("Chêne vert", "yeuse"), listOf("Hélicelle trompette", "le grand-ruban"), listOf("Souci (Le)", "Safrané")))
+            assertEquals(noms, TaxRefCache.separerNomsFrancais(noms.joinToString(", ")))
+
+        // Le cache d'un téléphone chargé avant la correction.
+        val fin = "à points de devant jaunes & milieu du ventre fauve"
+        taxRef.remplacerTout(
+            mapOf(
+                TaxRefCache.normaliser("Mouche-à-scie noire") to TaxRefEntry(52527, "Macrophya rufipes", "Mouche-à-scie noire"),
+                TaxRefCache.normaliser(fin) to TaxRefEntry(52527, "Macrophya rufipes", fin),
+                "rapaces nocturnes (chouettes" to TaxRefEntry(186170, "Strigiformes", "Rapaces nocturnes (Chouettes"),
+                "hiboux)" to TaxRefEntry(186170, "Strigiformes", "Hiboux)"),
+            ),
+        )
+        taxRef.ajouterVerns(
+            mapOf(
+                52527 to listOf("Mouche-à-scie noire", fin), 60000 to listOf("Mouche-à-scie noire"),
+                186170 to listOf("Rapaces nocturnes (Chouettes", "Hiboux)"),
+            ),
+        )
+        taxRef.ajouterSciNoms(mapOf(52527 to "Macrophya rufipes", 60000 to "Autre espèce", 186170 to "Strigiformes"))
+        val relu = TaxRefCache(dossier, MapSettings())
+        assertEquals(listOf(entier), relu.vernsParCdNom()[52527])
+        assertEquals(entier, relu.entreesParCdNom()[52527]?.nomFrOriginal)
+        assertEquals("Rapaces nocturnes (Chouettes, Hiboux)", relu.entreesParCdNom()[186170]?.nomFrOriginal)
+        assertEquals(52527, relu.get(entier)?.cdNom, "le nom entier, tapé, est reconnu")
+        assertNull(relu.get(fin), "la fin seule n'est plus un nom")
+        assertEquals(60000, relu.get("Mouche-à-scie noire")?.cdNom, "le vrai porteur du nom retrouve sa clé")
     }
 
     /** « Arion » : un papillon en français, un genre de limaces en latin (TaxRef). */

@@ -21,6 +21,7 @@
 
 package fr.ariegenature.geomys.network
 
+import fr.ariegenature.geomys.store.TaxRefCache
 import fr.ariegenature.geomys.model.Taxon
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -46,7 +47,7 @@ class IndexParGroupeTest {
     private val algue = 800002        // Chromista / Algues
     private val mesange = 3764        // Animalia / Oiseaux
 
-    private fun index() = GeoNatureSync.construireIndexTaxon(
+    private fun index() = TaxRefCache.construireIndexTaxon(
         groupe2 = mapOf(
             amanite to "Autres", myxo to "Autres", cyano to "Autres", algue to "Autres",
             mesange to "Oiseaux",

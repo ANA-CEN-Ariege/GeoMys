@@ -367,8 +367,8 @@ class GeoNatureSync(
         for (res in resultats) {
             if (res.ok) listesSynchronisees.add(res.idListe) else listesEnEchec.add(res.idListe)
             for (item in res.items) {
-                for (partie in item.nomVernRaw.split(",")) {
-                    val vernNettoye = TaxRefCache.nettoyerSuffixeArticle(partie.trim())
+                for (nom in TaxRefCache.separerNomsFrancais(item.nomVernRaw)) {
+                    val vernNettoye = TaxRefCache.nettoyerSuffixeArticle(nom)
                     if (vernNettoye.isNotEmpty()) vernsCdNom.getOrPut(item.cdNom) { LinkedHashSet() }.add(vernNettoye)
                 }
                 lbNomParCd[item.cdNom] = item.lbNom
@@ -480,7 +480,7 @@ class GeoNatureSync(
 
         // Index pré-calculé Taxon → cdNoms : permet à l'autocomplétion de servir
         // les suggestions sans rescanner l'ensemble du cache à chaque switch de taxon.
-        val indexTaxon = construireIndexTaxon(groupeMap, groupe1Map, regneMap)
+        val indexTaxon = TaxRefCache.construireIndexTaxon(groupeMap, groupe1Map, regneMap)
         if (!taxRef.setIndexParTaxon(indexTaxon)) indexEnEchec += "index par groupe"
 
         // Sortie en ÉCHEC sans poser la version : l'appli reste « non configurée » et réclame un
@@ -864,53 +864,5 @@ class GeoNatureSync(
 
         /** Dit à l'utilisateur quand le chargement des listes s'arrête faute de serveur. */
         const val SERVEUR_INJOIGNABLE = "Le serveur ne répond plus : le chargement des listes de taxons a été arrêté. Réessayez plus tard."
-
-        internal fun construireIndexTaxon(
-            groupe2: Map<Int, String>,
-            groupe1: Map<Int, String>,
-            regne: Map<Int, String>
-        ): Map<Taxon, List<Int>> {
-            val parG2 = groupe2.entries.groupBy({ it.value }, { it.key })
-            val oiseaux    = parG2["Oiseaux"].orEmpty().toSet()
-            val mammiferes = parG2["Mammifères"].orEmpty().toSet()
-            val reptiles   = parG2["Reptiles"].orEmpty().toSet()
-            val batraciens = parG2["Amphibiens"].orEmpty().toSet()
-            val poissons   = (parG2["Poissons"].orEmpty() +
-                groupe1.filterValues { it == "Poissons" }.keys +
-                groupe2.filter { it.value in NomenclatureCache.GROUP2_POISSONS }.keys).toSet()
-            val insectes   = parG2["Insectes"].orEmpty().toSet()
-            // Fonge = règne Fungi, PLUS les myxomycètes (décision produit 2026-09-18). TaxRef classe
-            // ces « champignons visqueux » en règne Protozoa : ils n'entraient donc dans aucun des dix
-            // groupes de saisie et restaient invisibles en Occtax, alors que les naturalistes les
-            // récoltent et les déterminent avec les champignons. Ce sont les SEULS Protozoa rattachés
-            // ici ; les cyanobactéries (Bacteria) et les algues (Chromista), sans groupe elles aussi,
-            // ne sont pas concernées.
-            val fonge      = (regne.filterValues { it == "Fungi" }.keys +
-                groupe1.filterValues { it == "Myxomycètes" }.keys).toSet()
-            // Plantes : group2_inpn botanique (Angiospermes, Trachéophytes, Mousses, Lichens…)
-            // — critère principal, identique iOS. Complété par group1 et regne pour les instances
-            // où ces champs sont mieux peuplés que group2.
-            val plantes    = (groupe2.filterValues { it in NomenclatureCache.GROUPES_BOTANIQUES }.keys +
-                groupe1.filterValues { it in NomenclatureCache.GROUPES1_FLORE }.keys +
-                regne.filterValues { it == "Plantae" }.keys).toSet()
-
-            val tousAnimalia = regne.filterValues { it == "Animalia" }.keys
-            // Mollusques : group1_inpn = 'Mollusques'. Sont retirés du sac invertébrés "autres".
-            val mollusques = groupe1.filterValues { it == "Mollusques" }.keys.toSet()
-            val invertebres = (tousAnimalia - oiseaux - mammiferes - reptiles - batraciens - poissons - insectes - mollusques).toSet()
-
-            return mapOf(
-                Taxon.OISEAU      to oiseaux.sorted(),
-                Taxon.MAMMIFERE   to mammiferes.sorted(),
-                Taxon.REPTILE     to reptiles.sorted(),
-                Taxon.BATRACIEN   to batraciens.sorted(),
-                Taxon.POISSON     to poissons.sorted(),
-                Taxon.INSECTE     to insectes.sorted(),
-                Taxon.FONGE       to fonge.sorted(),
-                Taxon.MOLLUSQUE   to mollusques.sorted(),
-                Taxon.INVERTEBRES to invertebres.sorted(),
-                Taxon.PLANTE      to plantes.sorted(),
-            )
-        }
     }
 }

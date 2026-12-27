@@ -562,20 +562,11 @@ class TaxRefCache(
     /** Map cdNom → tous les noms français connus.
      *  Source PRIORITAIRE : l'index complet [FILE_VERNS] persisté à la synchro (sans perte par
      *  collision de noms). REPLI (cache ancien sans ce fichier) : dérivation depuis les entrées —
-     *  incomplète quand plusieurs cd_nom partagent un nom vernaculaire, mais préserve l'existant. */
+     *  incomplète quand plusieurs cd_nom partagent un nom vernaculaire, mais préserve l'existant.
+     *  Un cache d'avant le 27 décembre 2026 porte des noms coupés à leur virgule : recollés à la lecture,
+     *  TaxRef n'étant retéléchargé que si sa version change. */
     fun vernsParCdNom(): Map<Int, List<String>> {
-        memVernsParCdNom?.let { return it }
-        lireFichier(FILE_VERNS)?.let { json ->
-            runCatching {
-                val m: Map<String, List<String>> = JSON_STOCKAGE.decodeFromString(MAP_CHAINE_LISTE_CHAINES, json)
-                if (m.isNotEmpty()) {
-                    val parInt = HashMap<Int, List<String>>(m.size)
-                    for ((k, v) in m) k.toIntOrNull()?.let { parInt[it] = v }
-                    memVernsParCdNom = parInt
-                    return parInt
-                }
-            }
-        }
+        vernsDuFichier()?.let { return it }
         val result = HashMap<Int, LinkedHashSet<String>>()
         for (entry in charger().values) {
             val nomFr = entry.nomFrOriginal ?: continue
@@ -585,6 +576,53 @@ class TaxRefCache(
         val frozen = result.mapValues { (_, v) -> v.toList() }
         memVernsParCdNom = frozen
         return frozen
+    }
+
+    /** L'index [FILE_VERNS] ; null s'il manque. */
+    private fun vernsDuFichier(): Map<Int, List<String>>? {
+        memVernsParCdNom?.let { return it }
+        val json = lireFichier(FILE_VERNS) ?: return null
+        return runCatching {
+            val m: Map<String, List<String>> = JSON_STOCKAGE.decodeFromString(MAP_CHAINE_LISTE_CHAINES, json)
+            if (m.isEmpty()) return null
+            val parInt = HashMap<Int, List<String>>(m.size)
+            for ((k, v) in m) k.toIntOrNull()?.let { parInt[it] = recollerNoms(v) }
+            parInt.also { memVernsParCdNom = it }
+        }.getOrNull()
+    }
+
+    /** Dans un cache d'avant le 27 décembre 2026, les clés sont les morceaux des noms coupés à leur virgule :
+     *  le nom entier prend leur place. Sans effet sur un cache écrit depuis. */
+    private fun recollerCles(cache: HashMap<String, TaxRefEntry>) {
+        val verns = vernsDuFichier() ?: return
+        fun cle(nom: String) = normaliser(nettoyerSuffixeArticle(nom))
+        val liberees = HashSet<String>()
+        for ((cd, noms) in verns) for (nom in noms) {
+            if (',' !in nom) continue
+            var entree: TaxRefEntry? = null
+            for (morceau in nom.split(",").map { it.trim() }) {
+                val e = cache[cle(morceau)] ?: continue
+                if (e.cdNom != cd || e.nomFrOriginal != morceau || morceau in noms) continue
+                cache.remove(cle(morceau))
+                liberees += cle(morceau)
+                entree = e
+            }
+            if (cle(nom) !in cache) {
+                val sci = entree?.sciNom ?: sciNomsParCdNom()[cd] ?: continue
+                cache[cle(nom)] = TaxRefEntry(cd, sci, nom)
+            }
+        }
+        if (liberees.isEmpty()) return
+        // Un morceau peut être le vrai nom d'un autre taxon, à qui il avait pris la clé. Même départage qu'à la
+        // synchro : le rang du nom, puis le cd_nom.
+        val porteurs = HashMap<String, Triple<Int, Int, String>>()
+        for ((cd, noms) in verns) for ((rang, nom) in noms.withIndex()) {
+            val c = cle(nom)
+            if (c !in liberees) continue
+            val actuel = porteurs[c]
+            if (actuel == null || rang < actuel.first || (rang == actuel.first && cd < actuel.second)) porteurs[c] = Triple(rang, cd, nom)
+        }
+        for ((c, p) in porteurs) sciNomsParCdNom()[p.second]?.let { cache[c] = TaxRefEntry(p.second, it, p.third) }
     }
 
     /** Map cdNom → nom scientifique, SANS la perte par collision de clés du cache principal
@@ -690,6 +728,7 @@ class TaxRefCache(
         if (!ecrireFichier(FILE_GROUPES, JSON_STOCKAGE.encodeToString(MAP_CHAINE_CHAINE, existing))) return false
         version++
         memGroupes = existing
+        memIndexTaxon = null
         return true
     }
 
@@ -717,7 +756,10 @@ class TaxRefCache(
         val okR = ecrireFichier(FILE_REGNES, JSON_STOCKAGE.encodeToString(MAP_CHAINE_CHAINE, existingR))
         if (okR) memRegnes = existingR
 
-        if (okG1 || okR) version++
+        if (okG1 || okR) {
+            version++
+            memIndexTaxon = null
+        }
         return okG1 && okR
     }
 
@@ -859,12 +901,22 @@ class TaxRefCache(
      *  champignons, leur règne, comme dans l'Explorer. */
     fun groupeDe(cdNom: Int): Taxon? = Taxon.entries.firstOrNull { indexParTaxon(it)?.contains(cdNom) == true }
 
+    /** L'index écrit par la synchro ; absent, illisible ou vide, il est refait des groupes et règnes en cache :
+     *  « Toutes espèces », la palette et le groupe d'une espèce n'ont que lui. */
     private fun chargerIndexTaxon(): Map<String, List<Int>> {
         memIndexTaxon?.let { return it }
-        val json = lireFichier(FILE_INDEX_TAXON) ?: return emptyMap()
-        return try {
-            JSON_STOCKAGE.decodeFromString(MAP_CHAINE_LISTE_ENTIERS, json).also { memIndexTaxon = it }
-        } catch (e: Exception) { emptyMap() }
+        val lu = lireFichier(FILE_INDEX_TAXON)?.let { json ->
+            runCatching { JSON_STOCKAGE.decodeFromString(MAP_CHAINE_LISTE_ENTIERS, json) }.getOrNull()
+        }
+        val index = lu?.takeIf { it.values.any(List<Int>::isNotEmpty) } ?: indexRefait() ?: return emptyMap()
+        return index.also { memIndexTaxon = it }
+    }
+
+    /** null sans groupe ni règne en cache. */
+    private fun indexRefait(): Map<String, List<Int>>? {
+        fun parCdNom(m: Map<String, String>) = m.entries.mapNotNull { (cd, v) -> cd.toIntOrNull()?.let { it to v } }.toMap()
+        return construireIndexTaxon(parCdNom(chargerGroupes()), parCdNom(chargerGroupes1()), parCdNom(chargerRegnes()))
+            .mapKeys { it.key.name }.takeIf { it.values.any(List<Int>::isNotEmpty) }
     }
 
     fun vider() {
@@ -944,7 +996,10 @@ class TaxRefCache(
         // géante (deux fois plus lourde ; sur 200k+ taxons, dizaines de Mo → OOM sous Android ;
         // cf. MESURE-TAXREF.md).
         return try {
-            LecteurCacheTaxRef.lire(systeme.read(f) { readByteArray() }).also { mem = it }
+            LecteurCacheTaxRef.lire(systeme.read(f) { readByteArray() }).also {
+                recollerCles(it)
+                mem = it
+            }
         } catch (e: Exception) {
             Journal.e(TAG, "Lecture du cache TaxRef impossible : ${e::class.simpleName} ${e.message}")
             emptyMap()
@@ -983,6 +1038,82 @@ class TaxRefCache(
          *  alors TaxRef une fois, même à version inchangée sur le serveur. Historique :
          *  1 = groupes 3 et noms valides (20 octobre 2026). */
         const val VERSION_FORMAT = 1
+
+        /** Les noms français d'un `nom_vern` de TaxRef, séparés par des virgules. */
+        fun separerNomsFrancais(brut: String): List<String> =
+            recollerNoms(brut.split(",").map { it.trim() }.filter { it.isNotEmpty() })
+
+        /** Les noms que coupe une virgule qui en fait partie : « Mouche-à-scie noire, à points de devant jaunes &
+         *  milieu du ventre fauve » (52527), « Rapaces nocturnes (Chouettes, Hiboux) » (186170). */
+        internal fun recollerNoms(noms: List<String>): List<String> {
+            if (noms.size < 2) return noms
+            val entiers = ArrayList<String>(noms.size)
+            for (nom in noms) {
+                val avant = entiers.lastOrNull()
+                if (avant != null && (estSuiteDeNom(nom) || fermeLaParenthese(avant, nom))) entiers[entiers.lastIndex] = "$avant, $nom"
+                else entiers.add(nom)
+            }
+            return if (entiers.size == noms.size) noms else entiers
+        }
+
+        private val DEBUTS_DE_SUITE = listOf("à ", "a ", "avec ", "sans ")
+
+        /** La fin d'un nom et non un nom : elle décrit ce qui précède. Une minuscule ne suffit pas : « brède
+         *  morelle », « yeuse » et « le grand-ruban » sont des noms. */
+        internal fun estSuiteDeNom(nom: String): Boolean =
+            nom.firstOrNull()?.isLowerCase() == true && (DEBUTS_DE_SUITE.any(nom::startsWith) || " & " in nom)
+
+        private fun fermeLaParenthese(avant: String, nom: String): Boolean =
+            avant.count { it == '(' } > avant.count { it == ')' } && nom.count { it == ')' } > nom.count { it == '(' }
+
+        /** L'index des groupes de saisie ([setIndexParTaxon]), depuis les groupes et règnes de TaxRef. */
+        internal fun construireIndexTaxon(
+            groupe2: Map<Int, String>,
+            groupe1: Map<Int, String>,
+            regne: Map<Int, String>
+        ): Map<Taxon, List<Int>> {
+            val parG2 = groupe2.entries.groupBy({ it.value }, { it.key })
+            val oiseaux    = parG2["Oiseaux"].orEmpty().toSet()
+            val mammiferes = parG2["Mammifères"].orEmpty().toSet()
+            val reptiles   = parG2["Reptiles"].orEmpty().toSet()
+            val batraciens = parG2["Amphibiens"].orEmpty().toSet()
+            val poissons   = (parG2["Poissons"].orEmpty() +
+                groupe1.filterValues { it == "Poissons" }.keys +
+                groupe2.filter { it.value in NomenclatureCache.GROUP2_POISSONS }.keys).toSet()
+            val insectes   = parG2["Insectes"].orEmpty().toSet()
+            // Fonge = règne Fungi, PLUS les myxomycètes (décision produit 2026-09-18). TaxRef classe
+            // ces « champignons visqueux » en règne Protozoa : ils n'entraient donc dans aucun des dix
+            // groupes de saisie et restaient invisibles en Occtax, alors que les naturalistes les
+            // récoltent et les déterminent avec les champignons. Ce sont les SEULS Protozoa rattachés
+            // ici ; les cyanobactéries (Bacteria) et les algues (Chromista), sans groupe elles aussi,
+            // ne sont pas concernées.
+            val fonge      = (regne.filterValues { it == "Fungi" }.keys +
+                groupe1.filterValues { it == "Myxomycètes" }.keys).toSet()
+            // Plantes : group2_inpn botanique (Angiospermes, Trachéophytes, Mousses, Lichens…)
+            // — critère principal, identique iOS. Complété par group1 et regne pour les instances
+            // où ces champs sont mieux peuplés que group2.
+            val plantes    = (groupe2.filterValues { it in NomenclatureCache.GROUPES_BOTANIQUES }.keys +
+                groupe1.filterValues { it in NomenclatureCache.GROUPES1_FLORE }.keys +
+                regne.filterValues { it == "Plantae" }.keys).toSet()
+
+            val tousAnimalia = regne.filterValues { it == "Animalia" }.keys
+            // Mollusques : group1_inpn = 'Mollusques'. Sont retirés du sac invertébrés "autres".
+            val mollusques = groupe1.filterValues { it == "Mollusques" }.keys.toSet()
+            val invertebres = (tousAnimalia - oiseaux - mammiferes - reptiles - batraciens - poissons - insectes - mollusques).toSet()
+
+            return mapOf(
+                Taxon.OISEAU      to oiseaux.sorted(),
+                Taxon.MAMMIFERE   to mammiferes.sorted(),
+                Taxon.REPTILE     to reptiles.sorted(),
+                Taxon.BATRACIEN   to batraciens.sorted(),
+                Taxon.POISSON     to poissons.sorted(),
+                Taxon.INSECTE     to insectes.sorted(),
+                Taxon.FONGE       to fonge.sorted(),
+                Taxon.MOLLUSQUE   to mollusques.sorted(),
+                Taxon.INVERTEBRES to invertebres.sorted(),
+                Taxon.PLANTE      to plantes.sorted(),
+            )
+        }
 
         // Suffixe d'article ajouté par l'INPN aux noms vernaculaires : "Triton palmé (Le)".
         // Couvre apostrophe ASCII ' et typographique ’, casse insensible.
