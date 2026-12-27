@@ -158,6 +158,8 @@ class NouvelleVisiteTest {
         assertEquals(listOf("8"), poses(7, 99, 8), "hors du protocole : ignoré")
         assertEquals(listOf("7"), poses(7, 99), "aucun proposé : l'utilisateur connecté")
         assertEquals(listOf("42", "8"), poses(42, 42, 8), "l'utilisateur connecté, même hors de la liste")
+        val rouverte = NouvelleVisite.enrichirAvecOptions(champs, visite, emptyMap(), 7, "Connecté", listOf(8), rouverte = true) { p -> if (p.apiUrl == url) trois else options[p.apiUrl] }
+        assertEquals(listOf("7"), rouverte.first.single { it.code == "observers" }.value, "rouverte : le connecté seul, comme dans la 2.2.6")
     }
 
     /** Ticket n° 1. Les champs tels que les déclarent les protocoles STERF (`determiner`), pelotes de
@@ -176,10 +178,10 @@ class NouvelleVisiteTest {
                 "determination" to prop("determination", "select", "Méthode de détermination").copy(valeurs = listOf("7" to "ADN", "8" to "Vue")),
             ),
         )
-        suspend fun poses(connecte: Int?, vararg defauts: Int, deja: String? = null) =
+        suspend fun poses(connecte: Int?, vararg defauts: Int, deja: String? = null, gardees: Map<String, Any?>? = null, rouverte: Boolean = false) =
             NouvelleVisite.enrichirAvecOptions(
                 construireFormulaire(objet).fields.map { if (it.code == "determiner" && deja != null) it.copy(value = deja) else it },
-                objet, null, connecte, "Connecté", defauts.toList(),
+                objet, gardees, connecte, "Connecté", defauts.toList(), rouverte,
             ) { p -> options[p.apiUrl] }.first.associate { it.code to it.value }
 
         val seul = poses(7)
@@ -198,6 +200,11 @@ class NouvelleVisiteTest {
         assertNull(absent["determiner"])
         assertNull(poses(null)["determiner"])
         assertEquals("3", poses(7, deja = "3")["determiner"], "une valeur posée par le protocole reste")
+
+        // Une saisie enregistrée sans ces personnes et rouverte n'en reçoit pas ; un enchaînement, si.
+        val rouverte = poses(7, 3, gardees = mapOf("autre" to "x"), rouverte = true)
+        assertEquals(listOf(null, null, null), listOf("observers", "determiner", "determinateur").map { rouverte[it] })
+        assertEquals("7", poses(7, gardees = mapOf("autre" to "x"))["determiner"])
     }
 
     @Test

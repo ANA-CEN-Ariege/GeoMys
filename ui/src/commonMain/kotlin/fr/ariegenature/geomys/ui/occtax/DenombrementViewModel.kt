@@ -149,7 +149,8 @@ class DenombrementViewModel(
     fun supprimer(index: Int) {
         if (cartes.size <= 1 || index !in cartes.indices) return
         retires += cartes[index].medias
-        cartes.removeAt(index)
+        val supprimee = cartes.removeAt(index)
+        if (index == 0) verrous.changerPremier(valeursRetenues(supprimee), valeursRetenues(cartes.first()))
     }
 
     /** Frappe dans le nombre min : le max le suit s'il le suivait. */

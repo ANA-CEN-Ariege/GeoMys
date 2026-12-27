@@ -161,6 +161,9 @@ data class Observation(
      *  comme sur le web, null tant qu'elles ne sont pas saisies. */
     var heureDebutReleve: String? = null,
     var heureFinReleve: String? = null,
+    /** Ces heures sont celles posées à la création (ticket n° 6), pas saisies dans « Détails » : une série
+     *  mono-taxon reprise ne les recopie pas. */
+    var heuresAutoReleve: Boolean = false,
     /** Observateurs du relevé en texte libre (`observers_txt`), quand le serveur le demande. */
     var observateursReleveTxt: String? = null,
     /** Champs relevé supplémentaires pilotés par `form_fields` du serveur (altitude_min/max,

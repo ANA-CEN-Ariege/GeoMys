@@ -69,7 +69,7 @@ data class DonneesDetailsReleve(
     /** Les heures portées (« hh:mm »), null si aucune. */
     val heureDebut: String? = null,
     val heureFin: String? = null,
-    /** Ces heures sont celles posées à la création du relevé ([DetailsReleveFormulaire.heuresAuto]) :
+    /** Ces heures sont celles posées à la création du relevé ([Observation.heuresAutoReleve]) :
      *  elles s'en vont si la date change. */
     val heuresAuto: Boolean = false,
     /** form_fields `hour_max` : l'heure de fin ([heures] : celle de début). */
@@ -323,13 +323,6 @@ object DetailsReleveFormulaire {
     fun heureLue(texte: String): Pair<Int, Int>? =
         normaliserHeure(texte).takeIf { HEURE.matches(it) }?.split(':')?.let { it[0].toInt() to it[1].toInt() }
 
-    /** Les heures de [o] sont celles de la création de son relevé, et non saisies : la même au début et à
-     *  la fin, celle de la date du relevé ou de l'observation. */
-    fun heuresAuto(o: Observation): Boolean {
-        val heure = o.heureDebutReleve ?: return false
-        return heure == o.heureFinReleve && (heure == heureTexte(o.date) || heure == o.dateDebutReleve?.let(::heureTexte))
-    }
-
     // ── Dates ──
 
     /** [millis] au jour [annee]-[mois]-[jour] (mois de 1 à 12), l'heure gardée (DatePickerDialog
@@ -381,6 +374,7 @@ object DetailsReleveFormulaire {
         dateModifiee: Boolean,
         heures: Pair<String?, String?> = null to null,
         observateursTexte: String? = null,
+        heuresSaisies: Boolean = false,
     ): DetailsReleveResult {
         val extra = HashMap(d.champsExtra)
         simples.forEach { (cle, texte) ->
@@ -414,6 +408,7 @@ object DetailsReleveFormulaire {
             heureDebut = heures.first?.let(::normaliserHeure)?.takeIf { it.isNotEmpty() },
             heureFin = heures.second?.let(::normaliserHeure)?.takeIf { it.isNotEmpty() },
             observateursTexte = observateursTexte?.trim(),
+            heuresSaisies = heuresSaisies,
         )
     }
 }

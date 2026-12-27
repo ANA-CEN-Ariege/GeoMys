@@ -30,8 +30,17 @@ import fr.ariegenature.geomys.occtax.VerrousChamps
 /** Les cadenas de la fiche de [espece], ouverte sur [initiales] (code du champ → valeur retenue). Un cadenas
  *  est fermé si le champ porte la valeur verrouillée de son groupe : celui d'une ancienne observation, qui en
  *  porte une autre, s'ouvre, et la valider telle quelle ne change pas la valeur verrouillée. */
-class EtatVerrous(private val verrous: VerrousChamps, private val espece: EspeceReleve, private val initiales: Map<String, String>) {
-    private val fermesInitiaux: Set<String> = verrous.valeurs(espece).let { v -> initiales.filter { (code, valeur) -> valeur.isNotEmpty() && v[code] == valeur }.keys }
+class EtatVerrous(private val verrous: VerrousChamps, private val espece: EspeceReleve, private var initiales: Map<String, String>) {
+    /** Ce que les cadenas d'un premier dénombrement supprimé auraient retenu ([changerPremier]). */
+    private var reportes: Map<String, String?> = emptyMap()
+
+    private var fermesInitiaux: Set<String> = fermesPour(initiales)
+
+    /** Les champs dont la valeur est celle déjà verrouillée. */
+    private fun fermesPour(valeurs: Map<String, String>): Set<String> {
+        val verrouillees = verrous.valeurs(espece) + reportes
+        return valeurs.filter { (code, valeur) -> valeur.isNotEmpty() && verrouillees[code] == valeur }.keys
+    }
 
     private var fermes by mutableStateOf(fermesInitiaux)
 
@@ -42,11 +51,24 @@ class EtatVerrous(private val verrous: VerrousChamps, private val espece: Espece
     }
 
     /** Un cadenas a changé depuis l'ouverture de la fiche. */
-    fun modifie(): Boolean = fermes != fermesInitiaux
+    fun modifie(): Boolean = fermes != fermesInitiaux || reportes.isNotEmpty()
 
     /** ✓ de la fiche, dont les champs valent [valeurs] : les cadenas fermés retiennent leur valeur, ceux
      *  qu'on a ouverts l'oublient. Un champ vidé ne se verrouille pas. */
-    fun enregistrer(valeurs: Map<String, String>) {
+    fun enregistrer(valeurs: Map<String, String>) = verrous.changer(espece, reportes + changements(valeurs))
+
+    /** Le dénombrement qui porte les cadenas, aux valeurs [anciennes], est supprimé ; celui aux valeurs
+     *  [nouvelles] le remplace. Les valeurs verrouillées restent celles de l'ancien : un cadenas ne se montre
+     *  fermé sur le nouveau que s'il porte la même, comme sur une ancienne observation. */
+    fun changerPremier(anciennes: Map<String, String>, nouvelles: Map<String, String>) {
+        reportes = reportes + changements(anciennes)
+        initiales = nouvelles
+        fermesInitiaux = fermesPour(nouvelles)
+        fermes = fermesInitiaux
+    }
+
+    /** Ce que ✓ changerait aux verrous : code → valeur à retenir, null pour l'oublier. */
+    private fun changements(valeurs: Map<String, String>): Map<String, String?> {
         val changements = HashMap<String, String?>()
         for ((code, valeur) in valeurs) {
             val avant = code in fermesInitiaux
@@ -56,7 +78,7 @@ class EtatVerrous(private val verrous: VerrousChamps, private val espece: Espece
                 changements[code] = null
             }
         }
-        verrous.changer(espece, changements)
+        return changements
     }
 }
 

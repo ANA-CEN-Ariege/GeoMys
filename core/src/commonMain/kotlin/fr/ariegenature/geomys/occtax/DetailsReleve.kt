@@ -48,6 +48,8 @@ data class DetailsReleveResult(
     /** Heures saisies (« hh:mm »), null si vides : facultatives, comme sur le web. */
     val heureDebut: String? = null,
     val heureFin: String? = null,
+    /** L'utilisateur a touché une heure, même pour remettre la même : elle n'est plus celle de la création. */
+    val heuresSaisies: Boolean = false,
     /** Observateurs en texte libre (`observers_txt`), null quand ils se choisissent dans la liste. */
     val observateursTexte: String? = null,
     /** true si l'utilisateur a réellement MODIFIÉ la date ou l'heure de DÉBUT dans ce dialogue

@@ -218,6 +218,9 @@ class EtatDetailsReleve(
      *  vont si une date change (ticket n° 6). */
     private var heuresAuto = donnees.heuresAuto
 
+    /** Une heure a été choisie ou effacée ici, même pour remettre la même. */
+    private var heuresSaisies = false
+
     /** Le « + » a quelque chose à montrer : la date de fin ou l'heure de fin. */
     val finVisible: Boolean = donnees.avecFin || donnees.heureFinVisible
 
@@ -265,6 +268,7 @@ class EtatDetailsReleve(
 
     fun saisirHeureDebut(texte: String) {
         heuresAuto = false
+        heuresSaisies = true
         heureDebut = texte
         heureDebutTouchee = true
         if (!heureFinTouchee) heureFin = texte
@@ -272,6 +276,7 @@ class EtatDetailsReleve(
 
     fun saisirHeureFin(texte: String) {
         heuresAuto = false
+        heuresSaisies = true
         heureFin = texte
         heureFinTouchee = true
         if (!heureDebutTouchee) heureDebut = texte
@@ -446,6 +451,7 @@ class EtatDetailsReleve(
             dateDebut to (fin ?: dateDebut),
             dateModifiee,
             heures = heureDebut to heureFin,
+            heuresSaisies = heuresSaisies,
             observateursTexte = observateursTexte.takeIf { observateursEnTexte },
         )
         return resultat to null

@@ -300,7 +300,7 @@ class ReleveEnCours(
             dateFin = premier.dateFinReleve
             heureDebut = premier.heureDebutReleve
             heureFin = premier.heureFinReleve
-            heuresAuto = DetailsReleveFormulaire.heuresAuto(premier)
+            heuresAuto = premier.heuresAutoReleve
             observateursTexte = premier.observateursReleveTxt
             typGrp = premier.typGrpReleve ?: ""
             champsExtra = premier.champsReleveExtra
@@ -396,7 +396,7 @@ class ReleveEnCours(
         habitatLabel = res.habitatLabel
         dateDebut = res.dateDebut
         dateFin = res.dateFin
-        heuresAuto = heuresAuto && !res.dateModifiee && res.heureDebut == heureDebut && res.heureFin == heureFin
+        heuresAuto = heuresAuto && !res.heuresSaisies && !res.dateModifiee && res.heureDebut == heureDebut && res.heureFin == heureFin
         heureDebut = res.heureDebut
         heureFin = res.heureFin
         observateursTexte = res.observateursTexte
@@ -461,6 +461,7 @@ class ReleveEnCours(
                 dateFinReleve = dateFin,
                 heureDebutReleve = heureDebut,
                 heureFinReleve = heureFin,
+                heuresAutoReleve = heuresAuto,
                 observateursReleveTxt = observateursTexte,
                 typGrpReleve = typGrp.ifEmpty { null },
                 champsReleveExtra = champsExtra,
@@ -516,6 +517,7 @@ class ReleveEnCours(
             dateFinReleve = dateFin,
             heureDebutReleve = heureDebut,
             heureFinReleve = heureFin,
+            heuresAutoReleve = heuresAuto,
             observateursReleveTxt = observateursTexte,
             typGrpReleve = typGrp.ifEmpty { null },
             champsReleveExtra = champsExtra,

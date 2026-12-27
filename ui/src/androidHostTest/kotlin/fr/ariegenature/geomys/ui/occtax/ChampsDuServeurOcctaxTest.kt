@@ -243,7 +243,10 @@ class ChampsDuServeurOcctaxTest {
         ) { emptyList() }
         etat().let { e ->
             assertFalse(e.plusOuvert, "l'heure de fin, la même, reste sous le « + »")
-            assertEquals("14:05", assertNotNull(e.valider().first).heureDebut)
+            val valides = assertNotNull(e.valider().first)
+            assertEquals("14:05" to false, valides.heureDebut to valides.heuresSaisies)
+            e.saisirHeureDebut("14:05")
+            assertTrue(assertNotNull(e.valider().first).heuresSaisies, "la même, mais choisie")
         }
         // Une autre date : plus d'heure, et une heure tapée se recopie comme sur un relevé sans heure.
         etat().let { e ->

@@ -1490,3 +1490,14 @@ Ticket n° 7 : la fonction d'Occtax-mobile qui verrouille des champs entre plusi
 - **Code** : `occtax/VerrousChamps` (règle), `ui/occtax/EtatVerrous` (cadenas d'une fiche). Icônes `ic_lock` et `ic_lock_open` de Material Icons (Apache 2.0).
 - **Tests** : `VerrousChampsTest` (4), `SaisieSimplifieeEcransTest` (2 de plus). Suites passées : `core` (1 317) et `ui` (210).
 - **Essayé sur un Galaxy S22 (Android 16, debug, 26 décembre)**, en mono-taxon et mode pro, rien d'enregistré ni d'envoyé : « Entendu » verrouillé pour le Merle noir, repris par la Mésange bleue dans une nouvelle saisie, pas par le Renard roux ; oublié après la fermeture de l'appli. Puis, dans la 2.3.0, en multi-taxons, en mode pro et en mode simplifié : « Entendu » verrouillé pour le Merle noir, repris par la Mésange bleue, pas par le Renard roux. En mode pro, il est aussi repris dans le relevé suivant (Rougegorge familier) et ne l'est plus une fois le cadenas rouvert (Pinson des arbres). Rien d'envoyé. Pas compilé ni essayé pour iPhone.
+
+## 104. Relecture de la 2.3.0 : quatre corrections (27 décembre)
+
+Défauts trouvés en relisant les § 99 à 103, avant leur publication.
+
+- **Multi-taxons, « Nom scientifique »** : activé sur un nom tapé en entier et reconnu, il refermait la liste, où l'espèce s'ajoute en la touchant. La liste ne se referme plus que sur une espèce déjà choisie (`EtatChampEspece.basculerNomScientifique`).
+- **Monitoring, saisie rouverte** : un déterminateur laissé vide y prenait l'utilisateur connecté, et partait avec. Il n'est plus rempli que dans une nouvelle saisie, enchaînement compris ; de même pour les observateurs par défaut des Paramètres et un champ `observers` en `datalist`. Un widget `observers` vide reçoit toujours l'utilisateur connecté, comme dans la 2.2.6.
+- **Série mono-taxon reprise** : une heure saisie égale à celle du « + » passait pour celle de sa création, et les « + » suivants prenaient l'heure du moment. L'observation dit maintenant si son heure a été posée à la création (`Observation.heuresAutoReleve`), au lieu de le déduire ; une heure choisie dans « Détails » compte comme saisie, même si c'est la même. Les séries commencées avec une version d'essai de la 2.3.0 gardent, une fois reprises, l'heure de leur dernier « + ».
+- **Cadenas et premier dénombrement supprimé** : le cadenas fermé passait au suivant et retenait sa valeur. La valeur verrouillée reste celle du dénombrement supprimé ; le cadenas ne se montre fermé sur le suivant que s'il porte la même (`EtatVerrous.changerPremier`).
+- **Tests** : `ChampEspeceReglesTest`, `NouvelleVisiteTest`, `SaisieMonoTest`, `ChampsDuServeurOcctaxTest`, `SaisieSimplifieeEcransTest`, `AllerRetourJsonTest`.
+- **Essayé par l'utilisateur sur un Galaxy A12 et un iPhone 16** (debug, 27 décembre) : « tests ok ».

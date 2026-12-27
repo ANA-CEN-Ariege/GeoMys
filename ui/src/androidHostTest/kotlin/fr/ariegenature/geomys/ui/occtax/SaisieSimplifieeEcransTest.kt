@@ -346,6 +346,42 @@ class SaisieSimplifieeEcransTest {
         assertEquals(listOf("2", "7", "DUPONT Alice"), listOf(flambe.stadeVie, flambe.techniqueObs, flambe.determinateur))
     }
 
+    /** Relecture du 27 décembre 2026 : supprimer le premier dénombrement ne verrouille pas la valeur du suivant. */
+    @Test
+    fun supprimer_le_premier_denombrement_garde_les_valeurs_verrouillees() = runTest {
+        nomenclatures()
+        services.nomenclatures.completer(mapOf("OBJ_DENBR" to listOf(NomValeur(90, "Individu", listOf(TaxrefRestriction("all", "all"))))))
+        services.nomenclatures.setDefauts(services.nomenclatures.tousLesDefauts() + ("OBJ_DENBR" to "90"))
+        val releve = releve(ModeSaisie.PRO)
+        releve.choisirSuggestion(SuggestionTaxon("Machaon", 54303))
+        val espece = releve.releve.especes.value.single()
+        fun DenombrementViewModel.stade(valeur: String) = champs.first { it.champ.code == "STADE_VIE" }.position(valeur)
+        fun verrouillee() = services.verrous.valeurs(espece)["STADE_VIE"]
+
+        // Fermé sur « Adulte », puis remplacé par un dénombrement « Inconnu ».
+        val fiche = DenombrementViewModel(services, espece, 12)
+        fiche.cartes[0].positions["STADE_VIE"] = fiche.stade("2")
+        fiche.verrous.basculer("STADE_VIE")
+        fiche.ajouter()
+        fiche.cartes[1].positions["STADE_VIE"] = fiche.stade("1")
+        fiche.supprimer(0)
+        assertFalse(fiche.verrous.ferme("STADE_VIE"), "le cadenas ne passe pas à une autre valeur")
+        assertNull(verrouillee(), "rien avant ✓")
+        assertNotNull(fiche.valider().first)
+        fiche.retenirVerrous()
+        assertEquals("2", verrouillee())
+
+        // Le suivant porte la même valeur : fermé, et l'ouvrir l'oublie.
+        val seconde = DenombrementViewModel(services, espece.copy(stadeVie = "2"), 12)
+        assertTrue(seconde.verrous.ferme("STADE_VIE"))
+        seconde.ajouter()
+        seconde.supprimer(0)
+        assertTrue(seconde.verrous.ferme("STADE_VIE"))
+        seconde.verrous.basculer("STADE_VIE")
+        seconde.retenirVerrous()
+        assertNull(verrouillee())
+    }
+
     /** 14 novembre 2026 : pour une plante, ni sexe, ni comportement. */
     @Test
     fun une_plante_n_a_ni_sexe_ni_comportement() = runTest {

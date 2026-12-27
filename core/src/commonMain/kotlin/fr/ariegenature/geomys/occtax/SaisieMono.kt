@@ -194,7 +194,7 @@ class SaisieMono(
         dateFin = o.dateFinReleve
         // L'heure de la création de [o] ne vaut que pour elle : chaque « + » prend la sienne. Sans heure, ou
         // avec une heure saisie, la série continue de même.
-        heuresAuto = DetailsReleveFormulaire.heuresAuto(o)
+        heuresAuto = o.heuresAutoReleve
         heureDebut = o.heureDebutReleve.takeIf { !heuresAuto }
         heureFin = o.heureFinReleve.takeIf { !heuresAuto }
         typGrp = o.typGrpReleve.orEmpty()
@@ -213,7 +213,7 @@ class SaisieMono(
         habitatLabel = res.habitatLabel
         dateDebut = res.dateDebut
         dateFin = res.dateFin
-        heuresAuto = heureProposee != null && !res.dateModifiee && res.heureDebut == heureProposee && res.heureFin == heureProposee
+        heuresAuto = heureProposee != null && !res.heuresSaisies && !res.dateModifiee && res.heureDebut == heureProposee && res.heureFin == heureProposee
         heureDebut = res.heureDebut.takeIf { !heuresAuto }
         heureFin = res.heureFin.takeIf { !heuresAuto }
         observateursTexte = res.observateursTexte
@@ -304,6 +304,7 @@ class SaisieMono(
             dateFinReleve = dateFin,
             heureDebutReleve = heureAuto ?: heureDebut,
             heureFinReleve = heureAuto ?: heureFin,
+            heuresAutoReleve = heureAuto != null,
             observateursReleveTxt = observateursTexte ?: DetailsReleveFormulaire.observateursTexteDepart(config).takeIf { config.occtaxObservateursEnTexte },
         )
     }

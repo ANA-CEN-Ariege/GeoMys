@@ -406,6 +406,8 @@ object NouvelleVisite {
      *   remplacent (21 octobre 2026) ;
      * - valeurs des propriétés masquées ([valeursFixes]) ;
      * - valeurs d'une saisie rouverte ([valeursPreremplies], [medias]).
+     * [rouverte] : une saisie enregistrée qu'on modifie ; les valeurs gardées d'un enchaînement arrivent
+     * aussi par [valeursPreremplies], mais dans une nouvelle saisie.
      */
     suspend fun preparer(
         sources: SourcesFormulaire,
@@ -414,6 +416,7 @@ object NouvelleVisite {
         parentObjectType: String?,
         valeursPreremplies: Map<String, Any?>?,
         medias: List<MediaSuivi>,
+        rouverte: Boolean = false,
     ): PreparationFormulaire {
         val typeDemande = childObjectType?.takeIf { it.isNotEmpty() }
         val schema = sources.schema(moduleCode) ?: run {
@@ -442,7 +445,7 @@ object NouvelleVisite {
             return PreparationFormulaire.Impossible(listOf("⚠ Aucun widget supporté.\nWidgets reçus : $widgets"))
         }
         val avertissements = mutableListOf<String>()
-        val (enrichis, echecs) = enrichirAvecOptions(champs, visitSchema, valeursPreremplies, sources.idRoleUtilisateur, sources.nomUtilisateur, sources.observateursParDefaut, sources::options)
+        val (enrichis, echecs) = enrichirAvecOptions(champs, visitSchema, valeursPreremplies, sources.idRoleUtilisateur, sources.nomUtilisateur, sources.observateursParDefaut, rouverte, sources::options)
         if (echecs.isNotEmpty()) avertissements += "⚠ Datalists non chargées : ${echecs.joinToString(", ")}"
         if (construction.ignores.isNotEmpty()) {
             val recap = construction.ignores.joinToString(", ") { "${it.first} (${it.second})" }
@@ -511,6 +514,8 @@ object NouvelleVisite {
      * - dans le champ `observers` affiché, les observateurs par défaut des Paramètres
      *   ([observateursDefaut]) que propose le protocole, sinon l'utilisateur connecté ([idRole]) ;
      * - dans un déterminateur ([estDeterminateur]), l'utilisateur connecté, ce que le web ne fait pas.
+     * [rouverte], une saisie enregistrée ne reçoit que l'utilisateur connecté dans un widget `observers`,
+     * comme dans la 2.2.6 : le reste partirait avec des personnes que nul n'a choisies.
      * Hors ligne, une saisie rouverte dont les options n'ont pu être chargées garde sa valeur
      * ([valeursPreremplies]) en option brute : « Enregistrer les modifications » ne l'efface pas.
      * Rend aussi les champs dont les options n'ont pu être chargées.
@@ -522,6 +527,7 @@ object NouvelleVisite {
         idRole: Int?,
         nomUtilisateur: String = "",
         observateursDefaut: List<Int> = emptyList(),
+        rouverte: Boolean = false,
         chargerOptions: suspend (MonitoringPropertySchema) -> List<OptionDatalist>?,
     ): Pair<List<EditableField>, List<String>> = coroutineScope {
         val nouveaux = fields.toMutableList()
@@ -615,12 +621,13 @@ object NouvelleVisite {
         nouveaux.forEachIndexed { idx, f ->
             val prop = visitSchema.properties[f.code] ?: return@forEachIndexed
             if (!f.observateurs || prop.hiddenBool || f.value != null) return@forEachIndexed
+            val horsListe = prop.typeWidget.equals("observers", ignoreCase = true)
             val defauts = when {
+                rouverte -> if (f.code == "observers" && horsListe) emptyList() else return@forEachIndexed
                 f.code == "observers" -> observateursDefaut
                 estDeterminateur(f) -> emptyList()
                 else -> return@forEachIndexed
             }
-            val horsListe = prop.typeWidget.equals("observers", ignoreCase = true)
             fun posable(id: Int) = (horsListe && id == connecte) || f.values.any { it.value == id.toString() }
             val poses = defauts.filter(::posable)
                 .ifEmpty { listOfNotNull(connecte?.takeIf(::posable)) }

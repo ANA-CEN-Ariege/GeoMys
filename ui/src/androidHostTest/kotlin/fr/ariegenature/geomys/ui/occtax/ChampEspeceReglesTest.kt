@@ -190,10 +190,20 @@ class ChampEspeceReglesTest {
             assertEquals("Turdus merula", champ.texte)
             assertEquals(TaxRefStatut.Trouve(MERLE, "Turdus merula", null), champ.recherche.statut)
             toutAvancer()
-            assertEquals(emptyList(), champ.suggestions, "l'espèce est choisie, la liste reste fermée")
+            assertEquals(MERLE, champ.suggestions.single().cdNom, "seulement tapée, l'espèce reste à toucher dans la liste (multi-taxons)")
             champ.basculerNomScientifique(false)
             assertEquals("Merle noir", champ.texte)
             assertEquals(TaxRefStatut.Trouve(MERLE, "Turdus merula", "Merle noir"), champ.recherche.statut)
+            toutAvancer()
+            assertEquals(MERLE, champ.suggestions.single().cdNom)
+
+            // Choisie dans la liste, elle change de nom sans la rouvrir.
+            champ.poserChoix("Merle noir")
+            champ.basculerNomScientifique(true)
+            toutAvancer()
+            assertEquals("Turdus merula", champ.texte)
+            assertEquals(emptyList(), champ.suggestions, "l'espèce est choisie, la liste reste fermée")
+            champ.basculerNomScientifique(false)
 
             // Un nom français tapé en entier, sans toucher la liste : l'espèce est gardée sous son nom scientifique.
             champ.basculerNomScientifique(true)

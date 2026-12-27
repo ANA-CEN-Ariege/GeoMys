@@ -36,6 +36,7 @@ import fr.ariegenature.geomys.util.FormatDate
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.TestScope
@@ -375,12 +376,33 @@ class SaisieMonoTest {
         reprise.reprendreDetails(auto)
         assertEquals("15:30", reprise.enregistrer(42.9, 1.6).heureDebutReleve, "l'heure de l'autre « + » n'était que la sienne")
         val autre = SaisieMono(session, config, Taxon.OISEAU) { le(24, 15, 30) }
-        autre.reprendreDetails(auto.copy(heureDebutReleve = "08:00", heureFinReleve = "09:00"))
+        autre.reprendreDetails(auto.copy(heureDebutReleve = "08:00", heureFinReleve = "09:00", heuresAutoReleve = false))
         assertEquals("08:00" to "09:00", autre.enregistrer(42.9, 1.6).let { it.heureDebutReleve to it.heureFinReleve })
         // Une série datée d'un autre jour, reprise aujourd'hui.
         val passee = SaisieMono(session, config, Taxon.OISEAU) { le(24, 15, 30) }
-        passee.reprendreDetails(auto.copy(dateDebutReleve = le(3, 14, 5), heureDebutReleve = null, heureFinReleve = null))
+        passee.reprendreDetails(auto.copy(dateDebutReleve = le(3, 14, 5), heureDebutReleve = null, heureFinReleve = null, heuresAutoReleve = false))
         assertNull(passee.enregistrer(42.9, 1.6).heureDebutReleve)
+    }
+
+    /** Relecture du 27 décembre 2026 : déduite des heures, une heure saisie égale à celle du « + » passait pour
+     *  celle de sa création. */
+    @Test
+    fun une_heure_saisie_a_l_heure_du_plus_reste_a_la_reprise() = runTest {
+        config.dateAvecHeures = true
+        val session = session()
+        // Choisie avant le « + », ou remise telle que « Détails » la proposait.
+        for (ouverture in listOf(le(24, 9, 59), le(24, 10, 0))) {
+            var maintenant = ouverture
+            val mono = SaisieMono(session, config, Taxon.OISEAU) { maintenant }
+            mono.donneesDetails()
+            mono.appliquerDetails(details(heure = "10:00", date = ouverture, modifiee = false).copy(heuresSaisies = true))
+            maintenant = le(24, 10, 0)
+            val saisie = mono.enregistrer(42.9, 1.6)
+            assertFalse(saisie.heuresAutoReleve)
+            val reprise = SaisieMono(session, config, Taxon.OISEAU) { le(24, 11, 30) }
+            reprise.reprendreDetails(saisie)
+            assertEquals("10:00", reprise.enregistrer(42.9, 1.6).heureDebutReleve)
+        }
     }
 
     @Test

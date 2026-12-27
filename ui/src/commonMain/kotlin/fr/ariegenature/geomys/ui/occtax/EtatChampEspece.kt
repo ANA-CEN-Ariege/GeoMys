@@ -227,14 +227,15 @@ class EtatChampEspece(
     }
 
     /** Change la langue des noms. Une espèce déjà reconnue ou choisie reste, sous son autre nom ; un texte
-     *  en cours de frappe ne bouge pas, sa liste change de langue. */
+     *  en cours de frappe ne bouge pas, sa liste change de langue. La liste ne se referme que sur une espèce
+     *  choisie : en multi-taxons, celle qu'on a seulement tapée s'ajoute en la touchant. */
     fun basculerNomScientifique(actif: Boolean) {
         nomScientifique = actif
         preferences.memoiserNomScientifique(actif)
         val cdNom = (recherche.statut as? TaxRefStatut.Trouve)?.cdNom ?: return
         val sci = entrees[cdNom]?.sciNom?.takeIf { it.isNotEmpty() } ?: return
         val francais = if (actif) null else nomsFrancais[cdNom]?.firstOrNull { it.isNotBlank() }
-        poserChoix(francais ?: sci)
+        if (texte == texteChoisi) poserChoix(francais ?: sci) else poserTexte(francais ?: sci)
         recherche.poser(TaxRefStatut.Trouve(cdNom, sci, francais), texte)
     }
 

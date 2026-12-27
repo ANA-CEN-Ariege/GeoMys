@@ -208,7 +208,7 @@ class NouvelleVisiteViewModel(
     private suspend fun chargerFormulaire() {
         if (moduleCode.isEmpty()) return
         val preparation = NouvelleVisite.preparer(
-            services.sourcesFormulaire(), moduleCode, childObjectType, parentObjectType, valeursPreremplies, medias,
+            services.sourcesFormulaire(), moduleCode, childObjectType, parentObjectType, valeursPreremplies, medias, rouverte = edition,
         )
         when (preparation) {
             // Pas de faux formulaire (le mode démo d'Android) : le contexte dit pourquoi, sans rien à enregistrer.
